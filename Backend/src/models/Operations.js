@@ -1,0 +1,153 @@
+import mongoose from 'mongoose'
+
+const { Schema } = mongoose
+const ref = (model) => ({ type: Schema.Types.ObjectId, ref: model })
+
+export const BOOKING_STATUSES = [
+  'draft', 'awaiting_approval', 'approved', 'rejected', 'booking_pending', 'confirmed', 'ticketed',
+  'request_received', 'supplier_confirmed', 'completed', 'cancelled', 'failed',
+]
+
+const bookingSchema = new Schema(
+  {
+    organization: { ...ref('Organization'), required: true, index: true },
+    reference: { type: String, required: true, unique: true },
+    type: { type: String, enum: ['flight', 'hotel', 'ground'], required: true },
+    traveller: { ...ref('Employee'), required: true },
+    department: ref('Department'),
+    branch: ref('Branch'),
+    costCentre: ref('CostCentre'),
+    origin: String,
+    destination: String,
+    hotelName: String,
+    purpose: String,
+    startDate: { type: Date, required: true },
+    endDate: { type: Date, required: true },
+    amount: { type: Number, required: true },
+    currency: { type: String, default: 'INR' },
+    policyStatus: { type: String, enum: ['within_policy', 'out_of_policy'], default: 'within_policy' },
+    status: { type: String, enum: BOOKING_STATUSES, default: 'draft', index: true },
+    pnr: String,
+    supplier: String,
+    driverName: String,
+    vehicle: String,
+    events: [
+      {
+        _id: false,
+        type: { type: String },
+        message: String,
+        actor: String,
+        at: { type: Date, default: Date.now },
+      },
+    ],
+  },
+  { timestamps: true },
+)
+
+const approvalSchema = new Schema(
+  {
+    organization: { ...ref('Organization'), required: true, index: true },
+    booking: { ...ref('Booking'), required: true },
+    traveller: ref('Employee'),
+    approver: ref('Employee'),
+    amount: Number,
+    policyStatus: { type: String, enum: ['within_policy', 'out_of_policy'], default: 'within_policy' },
+    status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending', index: true },
+    requestedAt: { type: Date, default: Date.now },
+    decidedAt: Date,
+    decidedBy: String,
+    comment: String,
+  },
+  { timestamps: true },
+)
+
+const invoiceSchema = new Schema(
+  {
+    organization: { ...ref('Organization'), required: true, index: true },
+    number: { type: String, required: true, unique: true },
+    issuedAt: Date,
+    dueDate: Date,
+    amount: Number,
+    paidAmount: { type: Number, default: 0 },
+    currency: { type: String, default: 'INR' },
+    status: { type: String, enum: ['draft', 'issued', 'due', 'partially_paid', 'paid', 'overdue', 'voided'], default: 'issued' },
+  },
+  { timestamps: true },
+)
+
+const changeRequestSchema = new Schema(
+  {
+    organization: { ...ref('Organization'), required: true, index: true },
+    entityType: { type: String, enum: ['organization', 'branch', 'department', 'businessUnit', 'costCentre'], required: true },
+    entity: { type: Schema.Types.ObjectId },
+    entityName: String,
+    requestType: { type: String, required: true },
+    summary: String,
+    payload: { type: Schema.Types.Mixed, default: {} },
+    changes: [{ _id: false, field: String, label: String, from: Schema.Types.Mixed, to: Schema.Types.Mixed }],
+    requestedBy: ref('User'),
+    requestedByName: String,
+    requiresPlatformApproval: { type: Boolean, default: false },
+    status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending', index: true },
+    decidedBy: String,
+    decidedAt: Date,
+    decisionComment: String,
+  },
+  { timestamps: true },
+)
+
+const documentSchema = new Schema(
+  {
+    organization: { ...ref('Organization'), required: true, index: true },
+    entityType: { type: String, enum: ['organization', 'branch', 'department', 'businessUnit'], required: true },
+    entity: { type: Schema.Types.ObjectId, required: true },
+    docType: { type: String, required: true },
+    category: { type: String, default: 'Document' },
+    fileName: String,
+    mimeType: String,
+    size: Number,
+    data: { type: Buffer, select: false },
+    status: { type: String, enum: ['under_review', 'verified', 'rejected'], default: 'under_review' },
+    expiryDate: Date,
+    uploadedBy: String,
+  },
+  { timestamps: true },
+)
+
+const auditLogSchema = new Schema(
+  {
+    organization: { ...ref('Organization'), required: true, index: true },
+    actor: ref('User'),
+    actorName: String,
+    action: { type: String, required: true },
+    entityType: String,
+    entity: Schema.Types.ObjectId,
+    entityName: String,
+    message: String,
+    meta: Schema.Types.Mixed,
+    ip: String,
+  },
+  { timestamps: { createdAt: true, updatedAt: false } },
+)
+auditLogSchema.index({ organization: 1, createdAt: -1 })
+
+const notificationSchema = new Schema(
+  {
+    organization: { ...ref('Organization'), required: true, index: true },
+    user: ref('User'),
+    title: String,
+    message: String,
+    kind: { type: String, enum: ['approval', 'policy', 'budget', 'invoice', 'system', 'booking'], default: 'system' },
+    link: String,
+    read: { type: Boolean, default: false },
+  },
+  { timestamps: true },
+)
+
+export const Booking = mongoose.model('Booking', bookingSchema)
+export const Approval = mongoose.model('Approval', approvalSchema)
+export const Invoice = mongoose.model('Invoice', invoiceSchema)
+export const ChangeRequest = mongoose.model('ChangeRequest', changeRequestSchema)
+export const Document = mongoose.model('Document', documentSchema)
+export const AuditLog = mongoose.model('AuditLog', auditLogSchema)
+export const Notification = mongoose.model('Notification', notificationSchema)

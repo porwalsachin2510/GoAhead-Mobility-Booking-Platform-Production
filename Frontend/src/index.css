@@ -1,0 +1,45 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+
+  --color-navy: #0a1f44;
+  --color-navy-2: #10295a;
+  --color-navy-3: #1b3a73;
+  --color-primary: #1463ff;
+  --color-primary-dark: #0b4fd6;
+  --color-primary-soft: #eaf1ff;
+  --color-surface: #f4f6fb;
+  --color-card: #ffffff;
+  --color-ink: #0f172a;
+  --color-muted: #64748b;
+  --color-line: #e3e8f0;
+  --color-success: #16a34a;
+  --color-success-soft: #e8f7ee;
+  --color-warning: #ea8a0c;
+  --color-warning-soft: #fff4e5;
+  --color-danger: #dc2626;
+  --color-danger-soft: #fdecec;
+  --color-accent: #7c3aed;
+  --color-accent-soft: #f1ebfe;
+  --color-sky: #38bdf8;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+  body {
+    @apply bg-surface font-sans text-ink antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
+.leaflet-container {
+  font-family: var(--font-sans);
+}
