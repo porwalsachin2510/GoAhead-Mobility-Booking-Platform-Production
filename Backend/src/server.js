@@ -19,6 +19,7 @@ import changeRequestRoutes from './routes/changeRequests.js'
 import orgStructureRoutes from './routes/orgStructure.js'
 import dashboardRoutes from './routes/dashboard.js'
 import documentRoutes from './routes/documents.js'
+import invoiceRoutes from './routes/invoices.js'
 
 const app = express()
 app.set('trust proxy', 1)
@@ -41,6 +42,7 @@ app.use('/api/change-requests', changeRequestRoutes)
 app.use('/api/org-structure', orgStructureRoutes)
 app.use('/api/dashboard', dashboardRoutes)
 app.use('/api/documents', documentRoutes)
+app.use('/api/invoices', invoiceRoutes)
 
 app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Endpoint not found')))
 

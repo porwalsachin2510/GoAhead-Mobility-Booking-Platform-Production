@@ -25,6 +25,28 @@ export const env = {
   jwtSecret: process.env.JWT_SECRET,
   clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
   appUrl: process.env.APP_URL || 'http://localhost:5173',
-  // Without an email provider, dev builds return codes/links in API responses so flows can be tested.
+  // Dev builds also return codes/links in API responses so flows can be tested when email delivery is slow.
   exposeDevSecrets: !isProduction && process.env.EXPOSE_DEV_SECRETS !== 'false',
+  cloudinary: {
+    cloudName: trim(process.env.CLOUDINARY_CLOUD_NAME),
+    apiKey: trim(process.env.CLOUDINARY_API_KEY),
+    apiSecret: trim(process.env.CLOUDINARY_API_SECRET),
+    folder: trim(process.env.CLOUDINARY_FOLDER) || 'goahead-mobility',
+  },
+  stripe: {
+    secretKey: trim(process.env.STRIPE_SECRET_KEY),
+    publishableKey: trim(process.env.STRIPE_PUBLISHABLE_KEY),
+  },
+  mail: {
+    host: trim(process.env.EMAIL_HOST),
+    port: Number(trim(process.env.EMAIL_PORT) || 587),
+    secure: trim(process.env.EMAIL_SECURE) === 'true',
+    user: trim(process.env.EMAIL_USER),
+    pass: trim(process.env.EMAIL_PASS),
+    from: trim(process.env.EMAIL_FROM) || trim(process.env.EMAIL_USER),
+  },
+}
+
+function trim(value) {
+  return typeof value === 'string' ? value.trim() : ''
 }

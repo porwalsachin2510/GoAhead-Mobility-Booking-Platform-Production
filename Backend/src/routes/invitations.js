@@ -9,7 +9,23 @@ import { Organization } from '../models/Organization.js'
 import { Employee } from '../models/Structure.js'
 import { AuditLog } from '../models/Operations.js'
 import { requireAuth, requireRole, setSessionCookie, ADMIN_ROLES } from '../middleware/auth.js'
-import { asyncHandler, HttpError, validate, sha256, randomToken, randomCode, maskEmail } from '../utils/http.js'
+import { asyncHandler, HttpError, validate, sha256, randomToken, randomCode, maskEmail, appLink } from '../utils/http.js'
+import { mail } from '../utils/mailer.js'
+
+const ROLE_LABELS = { company_owner: 'Company Owner', corporate_admin: 'Corporate Admin', travel_manager: 'Travel Manager', finance_admin: 'Finance Admin', approver: 'Approver', employee: 'Employee' }
+
+async function sendInvitationEmail(req, invitation, token) {
+  const org = await Organization.findById(invitation.organization).select('legalName')
+  return mail.invitation({
+    to: invitation.email,
+    inviteeName: invitation.firstName,
+    organizationName: org?.legalName || 'your organisation',
+    invitedBy: invitation.invitedByName || 'Your administrator',
+    role: ROLE_LABELS[invitation.role] || invitation.role,
+    url: await appLink(req, `/activate?token=${token}`),
+    expiresAt: invitation.expiresAt,
+  })
+}
 import { passwordSchema } from '../utils/password.js'
 import { audit } from '../utils/audit.js'
 
@@ -73,7 +89,9 @@ router.post(
     invitation.codeSentAt = new Date()
     invitation.codeAttempts = 0
     await invitation.save()
-    const body = { ok: true, ...(await invitationView(invitation)), codeExpiresAt: invitation.codeExpiresAt }
+    const view = await invitationView(invitation)
+    const delivery = await mail.verificationCode({ to: invitation.email, code, organizationName: view.organization.name })
+    const body = { ok: true, ...view, codeExpiresAt: invitation.codeExpiresAt, emailSent: delivery.sent }
     if (env.exposeDevSecrets) body.devCode = code
     res.json(body)
   }),
@@ -197,6 +215,7 @@ router.post(
       invitation.codeSentAt = undefined
       invitation.emailVerifiedAt = undefined
       await invitation.save()
+      await sendInvitationEmail(req, invitation, token)
       if (env.exposeDevSecrets) response.devActivationUrl = `/activate?token=${token}`
     }
     res.json(response)
@@ -246,7 +265,8 @@ router.post(
       expiresAt: new Date(Date.now() + INVITE_DAYS * 86400000),
     })
     await audit(req, { action: 'invitation.created', entityType: 'user', entity: invitation._id, entityName: data.email, message: `Invitation sent to ${data.email}` })
-    const body = { ok: true, id: invitation._id, email: invitation.email, expiresAt: invitation.expiresAt }
+    const delivery = await sendInvitationEmail(req, invitation, token)
+    const body = { ok: true, id: invitation._id, email: invitation.email, expiresAt: invitation.expiresAt, emailSent: delivery.sent }
     if (env.exposeDevSecrets) body.devActivationUrl = `/activate?token=${token}`
     res.status(201).json(body)
   }),

@@ -7,6 +7,7 @@ import { Branch, Department, BusinessUnit } from '../models/Structure.js'
 import { requireAuth, requireRole, ADMIN_ROLES } from '../middleware/auth.js'
 import { asyncHandler, HttpError, validate, assertObjectId } from '../utils/http.js'
 import { audit, actorName } from '../utils/audit.js'
+import { uploadPrivateFile, signedFileUrl, deleteFile } from '../utils/storage.js'
 
 const router = Router()
 router.use(requireAuth)
@@ -66,13 +67,14 @@ router.post(
     )
     await assertEntity(req.orgId, data.entityType, data.entity)
     const safeName = req.file.originalname.replace(/[^\w.\- ]+/g, '_').slice(0, 150)
+    const stored = await uploadPrivateFile(req.file.buffer, { mimeType: req.file.mimetype, folder: `${req.orgId}/${data.entityType}`, fileName: safeName })
     const doc = await Document.create({
       ...data,
       organization: req.orgId,
       fileName: safeName,
       mimeType: req.file.mimetype,
       size: req.file.size,
-      data: req.file.buffer,
+      storage: { provider: 'cloudinary', ...stored },
       uploadedBy: actorName(req.user),
       category: data.category || (req.file.mimetype.includes('sheet') ? 'Spreadsheet' : 'Document'),
     })
@@ -88,12 +90,19 @@ router.get(
     assertObjectId(req.params.id)
     const doc = await Document.findOne({ _id: req.params.id, organization: req.orgId }).select('+data')
     if (!doc) throw new HttpError(404, 'Document not found')
+    let body = doc.data
+    if (doc.storage?.provider === 'cloudinary') {
+      const upstream = await fetch(signedFileUrl(doc.storage))
+      if (!upstream.ok) throw new HttpError(502, 'Could not retrieve the file from storage')
+      body = Buffer.from(await upstream.arrayBuffer())
+    }
+    if (!body) throw new HttpError(404, 'File content is unavailable')
     const disposition = req.query.download ? 'attachment' : 'inline'
     res.setHeader('Content-Type', doc.mimeType)
     res.setHeader('Content-Disposition', `${disposition}; filename="${encodeURIComponent(doc.fileName)}"`)
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'")
-    res.send(doc.data)
+    res.send(body)
   }),
 )
 
@@ -106,6 +115,7 @@ router.delete(
     if (!doc) throw new HttpError(404, 'Document not found')
     if (doc.status === 'verified') throw new HttpError(409, 'Verified documents cannot be deleted')
     await doc.deleteOne()
+    if (doc.storage?.provider === 'cloudinary') await deleteFile(doc.storage)
     await audit(req, { action: 'document.deleted', entityType: doc.entityType, entity: doc.entity, entityName: doc.fileName, message: `Document deleted: ${doc.fileName}` })
     res.json({ ok: true })
   }),
