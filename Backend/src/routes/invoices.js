@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import Stripe from 'stripe'
-import rateLimit from 'express-rate-limit'
+import { rateLimit } from 'express-rate-limit'
 import { env } from '../config/env.js'
 import { Invoice, Notification } from '../models/Operations.js'
 import { Organization } from '../models/Organization.js'
