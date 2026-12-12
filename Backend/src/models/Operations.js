@@ -17,6 +17,7 @@ const bookingSchema = new Schema(
     department: ref('Department'),
     branch: ref('Branch'),
     costCentre: ref('CostCentre'),
+    project: ref('Project'),
     origin: String,
     destination: String,
     hotelName: String,
@@ -71,6 +72,22 @@ const invoiceSchema = new Schema(
     paidAmount: { type: Number, default: 0 },
     currency: { type: String, default: 'INR' },
     status: { type: String, enum: ['draft', 'issued', 'due', 'partially_paid', 'paid', 'overdue', 'voided'], default: 'issued' },
+    description: String,
+    paidAt: Date,
+    payments: [
+      {
+        provider: { type: String, default: 'stripe' },
+        sessionId: { type: String, index: true },
+        paymentIntentId: String,
+        amount: Number,
+        currency: String,
+        livemode: Boolean,
+        status: { type: String, enum: ['open', 'paid', 'expired', 'failed'], default: 'open' },
+        initiatedBy: String,
+        createdAt: { type: Date, default: Date.now },
+        settledAt: Date,
+      },
+    ],
   },
   { timestamps: true },
 )
@@ -78,7 +95,7 @@ const invoiceSchema = new Schema(
 const changeRequestSchema = new Schema(
   {
     organization: { ...ref('Organization'), required: true, index: true },
-    entityType: { type: String, enum: ['organization', 'branch', 'department', 'businessUnit', 'costCentre'], required: true },
+    entityType: { type: String, enum: ['organization', 'branch', 'department', 'businessUnit', 'costCentre', 'project', 'role', 'employee', 'travelPolicy'], required: true },
     entity: { type: Schema.Types.ObjectId },
     entityName: String,
     requestType: { type: String, required: true },
@@ -99,7 +116,7 @@ const changeRequestSchema = new Schema(
 const documentSchema = new Schema(
   {
     organization: { ...ref('Organization'), required: true, index: true },
-    entityType: { type: String, enum: ['organization', 'branch', 'department', 'businessUnit'], required: true },
+    entityType: { type: String, enum: ['organization', 'branch', 'department', 'businessUnit', 'employee'], required: true },
     entity: { type: Schema.Types.ObjectId, required: true },
     docType: { type: String, required: true },
     category: { type: String, default: 'Document' },
@@ -107,9 +124,17 @@ const documentSchema = new Schema(
     mimeType: String,
     size: Number,
     data: { type: Buffer, select: false },
-    status: { type: String, enum: ['under_review', 'verified', 'rejected'], default: 'under_review' },
+    storage: {
+      provider: { type: String, enum: ['cloudinary', 'mongodb'], default: 'mongodb' },
+      publicId: String,
+      resourceType: String,
+      format: String,
+    },
+    status: { type: String, enum: ['under_review', 'verified', 'rejected', 'optional'], default: 'under_review' },
     expiryDate: Date,
     uploadedBy: String,
+    verifiedAt: Date,
+    verifiedBy: String,
   },
   { timestamps: true },
 )

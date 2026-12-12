@@ -54,6 +54,16 @@ export function pickDefined(obj, keys) {
   return out
 }
 
+// Links sent by email or to Stripe must point at a trusted frontend, so the request Origin is only
+// used when it is in the configured allowlist (CLIENT_ORIGIN, comma separated, plus APP_URL).
+export async function appLink(req, pathAndQuery) {
+  const { env } = await import('../config/env.js')
+  const allowed = [...env.clientOrigin.split(','), env.appUrl].map((o) => o.trim().replace(/\/$/, '')).filter(Boolean)
+  const origin = String(req.get('origin') || '').replace(/\/$/, '')
+  const base = allowed.includes(origin) ? origin : env.appUrl.replace(/\/$/, '')
+  return `${base}${pathAndQuery}`
+}
+
 export function paginate(query) {
   const page = Math.max(1, Number.parseInt(query.page, 10) || 1)
   const limit = Math.min(100, Math.max(1, Number.parseInt(query.limit, 10) || 10))

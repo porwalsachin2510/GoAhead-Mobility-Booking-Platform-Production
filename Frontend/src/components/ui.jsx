@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useId, useState } from 'react'
 import clsx from 'clsx'
+import { Link } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Eye, EyeOff, Loader2, X, CheckCircle2, AlertTriangle, Info } from 'lucide-react'
 import { STATUS_LABELS, initials } from '../lib/format'
 
@@ -273,7 +274,12 @@ export function StatCard({ icon: Icon, tone = 'info', label, value, sub, link, o
       </div>
       <p className="text-2xl font-bold tracking-tight text-ink">{value}</p>
       {sub && <div className="text-xs text-muted">{sub}</div>}
-      {link && (
+      {link && typeof link === 'object' && (
+        <Link to={link.to} className="self-start text-xs font-semibold text-primary hover:underline">
+          {link.label}
+        </Link>
+      )}
+      {link && typeof link !== 'object' && (
         <button type="button" onClick={onClick} className="self-start text-xs font-semibold text-primary hover:underline">
           {link}
         </button>
