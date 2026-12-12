@@ -17,6 +17,7 @@ const bookingSchema = new Schema(
     department: ref('Department'),
     branch: ref('Branch'),
     costCentre: ref('CostCentre'),
+    project: ref('Project'),
     origin: String,
     destination: String,
     hotelName: String,
