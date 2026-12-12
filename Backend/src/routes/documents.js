@@ -3,7 +3,7 @@ import multer from 'multer'
 import mongoose from 'mongoose'
 import { z } from 'zod'
 import { Document } from '../models/Operations.js'
-import { Branch, Department, BusinessUnit } from '../models/Structure.js'
+import { Branch, Department, BusinessUnit, Employee } from '../models/Structure.js'
 import { requireAuth, requireRole, ADMIN_ROLES } from '../middleware/auth.js'
 import { asyncHandler, HttpError, validate, assertObjectId } from '../utils/http.js'
 import { audit, actorName } from '../utils/audit.js'
@@ -25,7 +25,21 @@ const upload = multer({
   fileFilter: (_req, file, cb) => (ALLOWED[file.mimetype] ? cb(null, true) : cb(new HttpError(422, 'Only PDF, JPG, PNG or XLSX files are allowed'))),
 })
 
-const ENTITY = { branch: Branch, department: Department, businessUnit: BusinessUnit }
+const ENTITY = { branch: Branch, department: Department, businessUnit: BusinessUnit, employee: Employee }
+const TRAVEL_DOC_ROLES = [...ADMIN_ROLES, 'travel_manager']
+
+// Traveller documents are personal: only the employee and travel-admin roles may see or add them.
+function assertEmployeeDocAccess(req, entityType, entity) {
+  if (entityType !== 'employee') return
+  const self = req.user.employee && String(req.user.employee) === String(entity)
+  if (!self && !TRAVEL_DOC_ROLES.includes(req.user.role)) throw new HttpError(403, 'You do not have access to these documents')
+}
+
+function requireUploadRole(req, _res, next) {
+  if (req.body?.entityType === 'employee') return next()
+  if (!ADMIN_ROLES.includes(req.user.role)) return next(new HttpError(403, 'You do not have permission to do this'))
+  next()
+}
 
 async function assertEntity(orgId, entityType, entity) {
   if (entityType === 'organization') {
@@ -41,6 +55,7 @@ router.get(
   asyncHandler(async (req, res) => {
     const { entityType, entity } = req.query
     if (!entityType || !mongoose.isValidObjectId(entity)) throw new HttpError(400, 'entityType and entity are required')
+    assertEmployeeDocAccess(req, String(entityType), entity)
     await assertEntity(req.orgId, String(entityType), entity)
     const items = await Document.find({ organization: req.orgId, entityType, entity }).sort({ createdAt: -1 }).lean()
     res.json({ items })
@@ -49,15 +64,15 @@ router.get(
 
 router.post(
   '/',
-  requireRole(...ADMIN_ROLES),
   upload.single('file'),
+  requireUploadRole,
   asyncHandler(async (req, res) => {
     if (!req.file) throw new HttpError(422, 'Choose a file to upload')
     const sig = ALLOWED[req.file.mimetype]
     if (!sig.every((byte, i) => req.file.buffer[i] === byte)) throw new HttpError(422, 'File content does not match its type')
     const data = validate(
       z.object({
-        entityType: z.enum(['organization', 'branch', 'department', 'businessUnit']),
+        entityType: z.enum(['organization', 'branch', 'department', 'businessUnit', 'employee']),
         entity: z.string().refine((v) => mongoose.isValidObjectId(v), 'Invalid entity'),
         docType: z.string().trim().min(2, 'Document type is required').max(120),
         category: z.string().trim().max(60).optional(),
@@ -65,6 +80,7 @@ router.post(
       }),
       req.body,
     )
+    assertEmployeeDocAccess(req, data.entityType, data.entity)
     await assertEntity(req.orgId, data.entityType, data.entity)
     const safeName = req.file.originalname.replace(/[^\w.\- ]+/g, '_').slice(0, 150)
     const stored = await uploadPrivateFile(req.file.buffer, { mimeType: req.file.mimetype, folder: `${req.orgId}/${data.entityType}`, fileName: safeName })

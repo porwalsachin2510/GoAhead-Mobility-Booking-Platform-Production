@@ -152,7 +152,7 @@ export function ActivityPanel({ path, title = 'Recent Activity', className }) {
   )
 }
 
-const DOC_TYPES = ['Certificate of Incorporation', 'GST Registration Certificate', 'PAN Card', 'Tax Registration Certificate', 'Corporate Contract', 'Policy', 'Org Chart', 'Budget Reference', 'Other']
+const DOC_TYPES = ['Certificate of Incorporation', 'GST Registration Certificate', 'PAN Card', 'Tax Registration Certificate', 'Corporate Contract', 'Policy', 'Org Chart', 'Budget Reference', 'Passport', 'Visa', 'National ID (Aadhaar)', 'Driving Licence', 'Vaccination Certificate', 'Other']
 
 export function DocumentsPanel({ entityType, entity, title = 'Documents', compact }) {
   const { isAdmin, notify } = useAuth()
