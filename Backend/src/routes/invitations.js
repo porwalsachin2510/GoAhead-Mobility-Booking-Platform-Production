@@ -6,10 +6,11 @@ import { z } from 'zod'
 import { env } from '../config/env.js'
 import { Invitation, User, ROLES } from '../models/User.js'
 import { Organization } from '../models/Organization.js'
-import { Employee } from '../models/Structure.js'
+import mongoose from 'mongoose'
+import { Employee, Department, Branch, CostCentre } from '../models/Structure.js'
 import { AuditLog } from '../models/Operations.js'
 import { requireAuth, requireRole, setSessionCookie, ADMIN_ROLES } from '../middleware/auth.js'
-import { asyncHandler, HttpError, validate, sha256, randomToken, randomCode, maskEmail, appLink } from '../utils/http.js'
+import { asyncHandler, HttpError, validate, sha256, randomToken, randomCode, maskEmail, appLink, assertObjectId, escapeRegex, paginate } from '../utils/http.js'
 import { mail } from '../utils/mailer.js'
 
 const ROLE_LABELS = { company_owner: 'Company Owner', corporate_admin: 'Corporate Admin', travel_manager: 'Travel Manager', finance_admin: 'Finance Admin', approver: 'Approver', employee: 'Employee' }
@@ -222,50 +223,361 @@ router.post(
   }),
 )
 
+const optRef = z
+  .union([z.string().refine((v) => mongoose.isValidObjectId(v), 'Invalid reference'), z.literal(''), z.null()])
+  .optional()
+  .transform((v) => v || undefined)
+
 const createSchema = z.object({
   email: z.string().trim().toLowerCase().email('Enter a valid email address'),
+  fullName: z.string().trim().max(120).optional(),
   firstName: z.string().trim().max(60).optional(),
   lastName: z.string().trim().max(60).optional(),
   role: z.enum(ROLES.filter((r) => r !== 'company_owner')).default('employee'),
+  designation: z.string().trim().max(80).optional(),
+  department: optRef,
+  branch: optRef,
+  costCentre: optRef,
+  manager: optRef,
+  message: z.string().trim().max(250).optional(),
+  expiryDays: z.coerce.number().int().refine((n) => [3, 7, 14, 30].includes(n), 'Choose a valid expiry').default(INVITE_DAYS),
 })
+
+const ACTIVE_STATES = ['pending', 'email_verified']
+const adminOnly = [requireAuth, requireRole(...ADMIN_ROLES)]
+
+function splitName(data) {
+  if (data.firstName || !data.fullName) return { firstName: data.firstName, lastName: data.lastName }
+  const [first, ...rest] = data.fullName.split(/\s+/)
+  return { firstName: first, lastName: rest.join(' ') }
+}
+
+async function recordDelivery(invitation, delivery, event = 'Email Sent') {
+  const ok = delivery.sent
+  invitation.deliveryStatus = ok ? 'delivered' : delivery.error ? 'failed' : 'queued'
+  invitation.deliveryEvents.push({
+    event,
+    status: ok ? 'success' : delivery.error ? 'failed' : 'skipped',
+    provider: env.mail.host ? 'SMTP' : 'Not configured',
+    reason: ok ? '' : delivery.error || 'Email transport not configured',
+    retryCount: invitation.deliveryEvents.filter((e) => e.event === event).length,
+    providerRef: ok ? `GA-${randomCode()}` : '',
+  })
+  await invitation.save()
+}
+
+async function issueInvitation(req, data, org, source = 'single') {
+  if (org.domain?.name && !data.email.endsWith(`@${org.domain.name}`)) {
+    throw new HttpError(422, `Invitations must use your corporate domain @${org.domain.name}`, { email: `Use an @${org.domain.name} address` })
+  }
+  if (await User.exists({ email: data.email })) throw new HttpError(409, 'A user with this email already exists', { email: 'Already registered' })
+  for (const [key, Model] of [['department', Department], ['branch', Branch], ['costCentre', CostCentre], ['manager', Employee]]) {
+    if (data[key] && !(await Model.exists({ _id: data[key], organization: req.orgId }))) throw new HttpError(422, `Selected ${key} was not found`, { [key]: 'Not found' })
+  }
+  const { firstName, lastName } = splitName(data)
+  await Invitation.updateMany({ organization: req.orgId, email: data.email, status: { $in: ACTIVE_STATES } }, { $set: { status: 'revoked', revokedAt: new Date() } })
+
+  let employee = await Employee.findOne({ organization: req.orgId, email: data.email })
+  if (!employee && firstName) {
+    const last = await Employee.find({ organization: req.orgId, employeeCode: /^EMP-\d+$/ }).sort({ employeeCode: -1 }).limit(1).select('employeeCode').lean()
+    employee = await Employee.create({
+      organization: req.orgId,
+      employeeCode: `EMP-${String(last[0] ? Number(last[0].employeeCode.split('-')[1]) + 1 : 1001).padStart(4, '0')}`,
+      firstName,
+      lastName: lastName || '-',
+      email: data.email,
+      designation: data.designation,
+      role: data.role,
+      department: data.department,
+      branch: data.branch,
+      costCentre: data.costCentre,
+      manager: data.manager,
+      status: 'invited',
+    })
+  }
+
+  const token = randomToken()
+  const invitation = await Invitation.create({
+    organization: req.orgId,
+    email: data.email,
+    firstName,
+    lastName,
+    role: data.role,
+    designation: data.designation,
+    department: data.department,
+    branch: data.branch,
+    costCentre: data.costCentre,
+    manager: data.manager,
+    employee: employee?._id,
+    message: data.message,
+    source,
+    invitedBy: req.user._id,
+    invitedByName: req.user.fullName,
+    invitedByEmail: req.user.email,
+    tokenHash: sha256(token),
+    expiresAt: new Date(Date.now() + (data.expiryDays || INVITE_DAYS) * 86400000),
+  })
+  await audit(req, { action: 'invitation.created', entityType: 'invitation', entity: invitation._id, entityName: data.email, message: `Invitation sent to ${data.email}`, meta: { role: data.role } })
+  const delivery = await sendInvitationEmail(req, invitation, token)
+  await recordDelivery(invitation, delivery)
+  return { invitation, token, delivery }
+}
+
+function effectiveStatus(inv) {
+  if (ACTIVE_STATES.includes(inv.status) && inv.expiresAt < new Date()) return 'expired'
+  return inv.status
+}
+
+function listFilter(req) {
+  const q = req.query
+  const filter = { organization: req.orgId }
+  if (q.search) {
+    const rx = new RegExp(escapeRegex(String(q.search).slice(0, 80)), 'i')
+    filter.$or = [{ email: rx }, { firstName: rx }, { lastName: rx }]
+  }
+  if (q.role && ROLES.includes(q.role)) filter.role = q.role
+  for (const key of ['department', 'branch']) if (q[key] && mongoose.isValidObjectId(q[key])) filter[key] = q[key]
+  if (q.from || q.to) {
+    filter.createdAt = {}
+    if (q.from) filter.createdAt.$gte = new Date(q.from)
+    if (q.to) filter.createdAt.$lte = new Date(new Date(q.to).getTime() + 86400000)
+  }
+  const now = new Date()
+  if (q.status === 'pending') Object.assign(filter, { status: { $in: ACTIVE_STATES }, expiresAt: { $gt: now } })
+  else if (q.status === 'expired') filter.$and = [{ $or: [{ status: 'expired' }, { status: { $in: ACTIVE_STATES }, expiresAt: { $lte: now } }] }]
+  else if (q.status === 'failed') filter.deliveryStatus = 'failed'
+  else if (['accepted', 'revoked'].includes(q.status)) filter.status = q.status
+  return filter
+}
+
+function rowView(inv) {
+  return {
+    _id: inv._id,
+    name: [inv.firstName, inv.lastName].filter(Boolean).join(' ') || inv.email.split('@')[0],
+    email: inv.email,
+    role: inv.role,
+    designation: inv.designation,
+    department: inv.department ? { _id: inv.department._id, name: inv.department.name } : null,
+    branch: inv.branch ? { _id: inv.branch._id, name: inv.branch.name } : null,
+    invitedBy: inv.invitedByName,
+    sentOn: inv.createdAt,
+    expiresAt: inv.expiresAt,
+    status: effectiveStatus(inv),
+    deliveryStatus: inv.deliveryStatus,
+    source: inv.source,
+  }
+}
+
+router.get(
+  '/admin/stats',
+  ...adminOnly,
+  asyncHandler(async (req, res) => {
+    const org = req.orgId
+    const now = new Date()
+    const [total, pending, accepted, expired, failed] = await Promise.all([
+      Invitation.countDocuments({ organization: org }),
+      Invitation.countDocuments({ organization: org, status: { $in: ACTIVE_STATES }, expiresAt: { $gt: now } }),
+      Invitation.countDocuments({ organization: org, status: 'accepted' }),
+      Invitation.countDocuments({ organization: org, $or: [{ status: 'expired' }, { status: { $in: ACTIVE_STATES }, expiresAt: { $lte: now } }] }),
+      Invitation.countDocuments({ organization: org, deliveryStatus: 'failed' }),
+    ])
+    const pct = (n) => (total ? Math.round((n / total) * 1000) / 10 : 0)
+    const days = Math.min(30, Math.max(7, Number(req.query.days) || 7))
+    const since = new Date(now.getTime() - (days - 1) * 86400000)
+    since.setHours(0, 0, 0, 0)
+    const recent = await Invitation.find({ organization: org, createdAt: { $gte: since } }).select('createdAt status acceptedAt expiresAt deliveryStatus').lean()
+    const series = Array.from({ length: days }, (_, i) => {
+      const d = new Date(since.getTime() + i * 86400000)
+      const key = d.toISOString().slice(0, 10)
+      const sameDay = (x) => x && new Date(x).toISOString().slice(0, 10) === key
+      return {
+        date: key,
+        sent: recent.filter((r) => sameDay(r.createdAt)).length,
+        accepted: recent.filter((r) => sameDay(r.acceptedAt)).length,
+        expired: recent.filter((r) => r.status !== 'accepted' && sameDay(r.expiresAt) && new Date(r.expiresAt) <= now).length,
+        failed: recent.filter((r) => sameDay(r.createdAt) && r.deliveryStatus === 'failed').length,
+      }
+    })
+    res.json({ total, pending, accepted, expired, failed, percent: { pending: pct(pending), accepted: pct(accepted), expired: pct(expired), failed: pct(failed) }, series })
+  }),
+)
 
 router.get(
   '/',
-  requireAuth,
-  requireRole(...ADMIN_ROLES),
+  ...adminOnly,
   asyncHandler(async (req, res) => {
-    const items = await Invitation.find({ organization: req.orgId }).sort({ createdAt: -1 }).limit(100).select('-tokenHash -codeHash')
-    res.json({ items })
+    const { page, limit, skip } = paginate(req.query)
+    const filter = listFilter(req)
+    const [items, total] = await Promise.all([
+      Invitation.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).populate('department', 'name').populate('branch', 'name').select('-tokenHash -codeHash').lean(),
+      Invitation.countDocuments(filter),
+    ])
+    res.json({ items: items.map(rowView), total, page, limit })
+  }),
+)
+
+router.get(
+  '/export',
+  ...adminOnly,
+  asyncHandler(async (req, res) => {
+    const items = await Invitation.find(listFilter(req)).sort({ createdAt: -1 }).limit(5000).populate('department', 'name').populate('branch', 'name').lean()
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""').replace(/^[=+\-@]/, "'$&")}"`
+    const lines = items.map(rowView).map((r) => [r.name, r.email, r.department?.name, r.role, r.invitedBy, r.sentOn?.toISOString?.() || r.sentOn, r.expiresAt?.toISOString?.() || r.expiresAt, r.deliveryStatus, r.status].map(esc).join(','))
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8')
+    res.setHeader('Content-Disposition', 'attachment; filename="invitations.csv"')
+    res.send([['Name', 'Email', 'Department', 'Role', 'Invited By', 'Sent On', 'Expires On', 'Delivery', 'Status'].join(','), ...lines].join('\n'))
+  }),
+)
+
+router.get(
+  '/:id/detail',
+  ...adminOnly,
+  asyncHandler(async (req, res) => {
+    assertObjectId(req.params.id)
+    const inv = await Invitation.findOne({ _id: req.params.id, organization: req.orgId }).populate('department', 'name').populate('branch', 'name city').populate('costCentre', 'code name').select('-tokenHash -codeHash').lean()
+    if (!inv) throw new HttpError(404, 'Invitation not found')
+    const [user, logs] = await Promise.all([
+      User.findOne({ organization: req.orgId, email: inv.email }).select('status lastLoginAt createdAt').lean(),
+      AuditLog.find({ organization: req.orgId, entity: inv._id }).sort({ createdAt: -1 }).limit(20).lean(),
+    ])
+    const status = effectiveStatus(inv)
+    res.json({
+      ...rowView(inv),
+      costCentre: inv.costCentre,
+      message: inv.message,
+      emailVerifiedAt: inv.emailVerifiedAt,
+      acceptedAt: inv.acceptedAt,
+      revokedAt: inv.revokedAt,
+      deliveryEvents: inv.deliveryEvents || [],
+      accountStatus: user ? user.status : status === 'accepted' ? 'active' : 'pending',
+      lifecycle: [
+        { key: 'invited', label: 'Invited', at: inv.createdAt, done: true },
+        { key: 'verified', label: 'Email Verified', at: inv.emailVerifiedAt, done: Boolean(inv.emailVerifiedAt) },
+        { key: 'activated', label: 'Activated', at: inv.acceptedAt, done: Boolean(inv.acceptedAt) },
+        { key: 'active', label: 'Active', at: user?.lastLoginAt, done: user?.status === 'active' },
+      ],
+      audit: logs,
+    })
+  }),
+)
+
+router.post(
+  '/:id/resend',
+  ...adminOnly,
+  asyncHandler(async (req, res) => {
+    assertObjectId(req.params.id)
+    const invitation = await Invitation.findOne({ _id: req.params.id, organization: req.orgId })
+    if (!invitation) throw new HttpError(404, 'Invitation not found')
+    if (['accepted', 'revoked'].includes(invitation.status)) throw new HttpError(409, `This invitation was ${invitation.status} and cannot be resent`)
+    if (await User.exists({ email: invitation.email })) throw new HttpError(409, 'This user has already activated their account')
+    const token = randomToken()
+    invitation.tokenHash = sha256(token)
+    invitation.status = 'pending'
+    invitation.expiresAt = new Date(Date.now() + INVITE_DAYS * 86400000)
+    invitation.codeHash = undefined
+    invitation.codeSentAt = undefined
+    invitation.emailVerifiedAt = undefined
+    await invitation.save()
+    const delivery = await sendInvitationEmail(req, invitation, token)
+    await recordDelivery(invitation, delivery, 'Email Resent')
+    await audit(req, { action: 'invitation.resent', entityType: 'invitation', entity: invitation._id, entityName: invitation.email, message: `Invitation resent to ${invitation.email}` })
+    const body = { ok: true, emailSent: delivery.sent, expiresAt: invitation.expiresAt }
+    if (env.exposeDevSecrets) body.devActivationUrl = `/activate?token=${token}`
+    res.json(body)
+  }),
+)
+
+router.post(
+  '/:id/revoke',
+  ...adminOnly,
+  asyncHandler(async (req, res) => {
+    assertObjectId(req.params.id)
+    const invitation = await Invitation.findOne({ _id: req.params.id, organization: req.orgId })
+    if (!invitation) throw new HttpError(404, 'Invitation not found')
+    if (invitation.status === 'accepted') throw new HttpError(409, 'Accepted invitations cannot be revoked. Deactivate the employee instead.')
+    invitation.status = 'revoked'
+    invitation.revokedAt = new Date()
+    invitation.tokenHash = sha256(randomToken())
+    await invitation.save()
+    await Employee.updateOne({ organization: req.orgId, email: invitation.email, status: 'invited' }, { $set: { status: 'inactive' } })
+    await audit(req, { action: 'invitation.revoked', entityType: 'invitation', entity: invitation._id, entityName: invitation.email, message: `Invitation revoked for ${invitation.email}` })
+    res.json({ ok: true })
+  }),
+)
+
+const bulkRowSchema = z.object({
+  fullName: z.string().trim().min(1, 'Name is required').max(120),
+  email: z.string().trim().toLowerCase().email('Invalid email format'),
+  department: z.string().trim().max(80).optional(),
+  role: z.string().trim().max(40).optional(),
+})
+
+async function analyseBulk(req, rows) {
+  const [departments, existingUsers, pendingInvites] = await Promise.all([
+    Department.find({ organization: req.orgId }).select('name').lean(),
+    User.find({ email: { $in: rows.map((r) => String(r.email || '').toLowerCase()) } }).select('email').lean(),
+    Invitation.find({ organization: req.orgId, status: { $in: ACTIVE_STATES }, expiresAt: { $gt: new Date() } }).select('email').lean(),
+  ])
+  const taken = new Set([...existingUsers.map((u) => u.email), ...pendingInvites.map((i) => i.email)])
+  const seen = new Set()
+  const roleMap = Object.fromEntries(ROLES.map((r) => [r.replace(/_/g, ' '), r]))
+  return rows.slice(0, 500).map((raw, i) => {
+    const parsed = bulkRowSchema.safeParse(raw)
+    if (!parsed.success) return { row: i + 1, ...raw, status: 'invalid', error: parsed.error.issues[0].message }
+    const r = parsed.data
+    if (seen.has(r.email) || taken.has(r.email)) return { row: i + 1, ...r, status: 'duplicate', error: taken.has(r.email) ? 'Already invited or registered' : 'Duplicate in file' }
+    seen.add(r.email)
+    const role = roleMap[String(r.role || 'employee').toLowerCase()] || (ROLES.includes(r.role) ? r.role : 'employee')
+    if (role === 'company_owner') return { row: i + 1, ...r, status: 'invalid', error: 'Company Owner cannot be invited' }
+    const dept = departments.find((d) => d.name.toLowerCase() === String(r.department || '').toLowerCase())
+    return { row: i + 1, ...r, role, departmentId: dept?._id, status: 'valid' }
+  })
+}
+
+router.post(
+  '/bulk/preview',
+  ...adminOnly,
+  asyncHandler(async (req, res) => {
+    const { rows } = validate(z.object({ rows: z.array(z.record(z.string(), z.any())).min(1, 'The file has no rows').max(500, 'Up to 500 rows per import') }), req.body)
+    const analysed = await analyseBulk(req, rows)
+    res.json({
+      total: analysed.length,
+      valid: analysed.filter((r) => r.status === 'valid').length,
+      duplicates: analysed.filter((r) => r.status === 'duplicate').length,
+      invalid: analysed.filter((r) => r.status === 'invalid').length,
+      rows: analysed,
+    })
+  }),
+)
+
+router.post(
+  '/bulk',
+  ...adminOnly,
+  asyncHandler(async (req, res) => {
+    const { rows } = validate(z.object({ rows: z.array(z.record(z.string(), z.any())).min(1).max(500) }), req.body)
+    const analysed = await analyseBulk(req, rows)
+    const org = await Organization.findById(req.orgId)
+    const results = { sent: 0, failed: [] }
+    for (const r of analysed.filter((x) => x.status === 'valid')) {
+      try {
+        await issueInvitation(req, { email: r.email, fullName: r.fullName, role: r.role, department: r.departmentId ? String(r.departmentId) : undefined, expiryDays: INVITE_DAYS }, org, 'bulk_csv')
+        results.sent += 1
+      } catch (err) {
+        results.failed.push({ email: r.email, error: err.message })
+      }
+    }
+    await audit(req, { action: 'invitation.bulk_imported', entityType: 'invitation', message: `Bulk import sent ${results.sent} invitations` })
+    res.json({ ok: true, ...results, skipped: analysed.length - results.sent - results.failed.length })
   }),
 )
 
 router.post(
   '/',
-  requireAuth,
-  requireRole(...ADMIN_ROLES),
+  ...adminOnly,
   asyncHandler(async (req, res) => {
     const data = validate(createSchema, req.body)
     const org = await Organization.findById(req.orgId)
-    if (org.domain?.name && !data.email.endsWith(`@${org.domain.name}`)) {
-      throw new HttpError(422, `Invitations must use your corporate domain @${org.domain.name}`, { email: `Use an @${org.domain.name} address` })
-    }
-    if (await User.exists({ email: data.email })) throw new HttpError(409, 'A user with this email already exists', { email: 'Already registered' })
-    await Invitation.updateMany({ organization: req.orgId, email: data.email, status: { $in: ['pending', 'email_verified'] } }, { $set: { status: 'revoked' } })
-    const token = randomToken()
-    const invitation = await Invitation.create({
-      organization: req.orgId,
-      email: data.email,
-      firstName: data.firstName,
-      lastName: data.lastName,
-      role: data.role,
-      invitedBy: req.user._id,
-      invitedByName: req.user.fullName,
-      invitedByEmail: req.user.email,
-      tokenHash: sha256(token),
-      expiresAt: new Date(Date.now() + INVITE_DAYS * 86400000),
-    })
-    await audit(req, { action: 'invitation.created', entityType: 'user', entity: invitation._id, entityName: data.email, message: `Invitation sent to ${data.email}` })
-    const delivery = await sendInvitationEmail(req, invitation, token)
+    const { invitation, token, delivery } = await issueInvitation(req, data, org)
     const body = { ok: true, id: invitation._id, email: invitation.email, expiresAt: invitation.expiresAt, emailSent: delivery.sent }
     if (env.exposeDevSecrets) body.devActivationUrl = `/activate?token=${token}`
     res.status(201).json(body)

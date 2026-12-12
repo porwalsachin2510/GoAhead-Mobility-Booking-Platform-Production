@@ -94,7 +94,7 @@ const invoiceSchema = new Schema(
 const changeRequestSchema = new Schema(
   {
     organization: { ...ref('Organization'), required: true, index: true },
-    entityType: { type: String, enum: ['organization', 'branch', 'department', 'businessUnit', 'costCentre'], required: true },
+    entityType: { type: String, enum: ['organization', 'branch', 'department', 'businessUnit', 'costCentre', 'project', 'role', 'employee', 'travelPolicy'], required: true },
     entity: { type: Schema.Types.ObjectId },
     entityName: String,
     requestType: { type: String, required: true },
@@ -115,7 +115,7 @@ const changeRequestSchema = new Schema(
 const documentSchema = new Schema(
   {
     organization: { ...ref('Organization'), required: true, index: true },
-    entityType: { type: String, enum: ['organization', 'branch', 'department', 'businessUnit'], required: true },
+    entityType: { type: String, enum: ['organization', 'branch', 'department', 'businessUnit', 'employee'], required: true },
     entity: { type: Schema.Types.ObjectId, required: true },
     docType: { type: String, required: true },
     category: { type: String, default: 'Document' },
@@ -129,9 +129,11 @@ const documentSchema = new Schema(
       resourceType: String,
       format: String,
     },
-    status: { type: String, enum: ['under_review', 'verified', 'rejected'], default: 'under_review' },
+    status: { type: String, enum: ['under_review', 'verified', 'rejected', 'optional'], default: 'under_review' },
     expiryDate: Date,
     uploadedBy: String,
+    verifiedAt: Date,
+    verifiedBy: String,
   },
   { timestamps: true },
 )
