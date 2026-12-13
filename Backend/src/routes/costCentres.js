@@ -125,6 +125,27 @@ router.get(
 )
 
 router.get(
+  '/export',
+  requireRole(...MANAGE),
+  asyncHandler(async (req, res) => {
+    const fy = req.query.fiscalYear || fiscalYearOf(new Date())
+    const rows = await CostCentre.find(filterFrom(req)).sort({ code: 1 }).limit(5000).populate('businessUnit', 'name').populate('department', 'name').populate('owner', 'firstName lastName').lean()
+    const spend = await spendByCentre(req.orgId, fy, rows.map((r) => r._id))
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""').replace(/^[=+\-@]/, "'$&")}"`
+    const header = ['Code', 'Name', 'Business Unit', 'Department', 'Owner', 'Category', 'Fiscal Year', 'Budget', 'Utilised', 'Committed', 'Available', 'Status']
+    const lines = rows.map((c) => {
+      const s = spend[String(c._id)] || { utilised: 0, committed: 0 }
+      const owner = c.owner ? `${c.owner.firstName} ${c.owner.lastName}` : ''
+      return [c.code, c.name, c.businessUnit?.name, c.department?.name, owner, c.category, c.fiscalYear, c.budget, s.utilised, s.committed, Math.max(0, c.budget - s.utilised - s.committed), c.status].map(esc).join(',')
+    })
+    await audit(req, { action: 'costCentre.exported', entityType: 'costCentre', message: `Exported ${rows.length} cost centres` })
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8')
+    res.setHeader('Content-Disposition', 'attachment; filename="cost-centres.csv"')
+    res.send([header.join(','), ...lines].join('\n'))
+  }),
+)
+
+router.get(
   '/:id',
   asyncHandler(async (req, res) => {
     assertObjectId(req.params.id)

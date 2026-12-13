@@ -14,6 +14,16 @@ import BranchesPage from './pages/BranchesPage'
 import DepartmentsPage from './pages/DepartmentsPage'
 import BusinessUnitsPage from './pages/BusinessUnitsPage'
 import InvoicesPage from './pages/InvoicesPage'
+import CostCentresPage from './pages/CostCentresPage'
+import ProjectsPage from './pages/ProjectsPage'
+import EmployeesPage from './pages/EmployeesPage'
+import InvitationsPage from './pages/InvitationsPage'
+import EmployeeProfilePage from './pages/EmployeeProfilePage'
+import TravellerProfilePage from './pages/TravellerProfilePage'
+import EmployeeAccessPage from './pages/EmployeeAccessPage'
+import TravelPoliciesPage from './pages/TravelPoliciesPage'
+import PolicyEditorPage from './pages/PolicyEditorPage'
+import RolesPage from './pages/RolesPage'
 import PaymentResultPage from './pages/PaymentResultPage'
 
 function FullScreenLoader() {
@@ -60,6 +70,17 @@ export default function App() {
           <Route path="/organisation/branches" element={<BranchesPage />} />
           <Route path="/organisation/departments" element={<DepartmentsPage />} />
           <Route path="/organisation/business-units" element={<BusinessUnitsPage />} />
+          <Route path="/organisation/cost-centres" element={<CostCentresPage />} />
+          <Route path="/organisation/projects" element={<ProjectsPage />} />
+          <Route path="/employees" element={<EmployeesPage />} />
+          <Route path="/employees/invitations" element={<InvitationsPage />} />
+          <Route path="/employees/:id" element={<EmployeeProfilePage />} />
+          <Route path="/employees/:id/traveller" element={<TravellerProfilePage />} />
+          <Route path="/employees/:id/access" element={<EmployeeAccessPage />} />
+          <Route path="/travel-policies" element={<TravelPoliciesPage />} />
+          <Route path="/travel-policies/new" element={<PolicyEditorPage />} />
+          <Route path="/travel-policies/:id/edit" element={<PolicyEditorPage />} />
+          <Route path="/settings/roles" element={<RolesPage />} />
           <Route path="/finance/invoices" element={<InvoicesPage />} />
         </Route>
       </Route>

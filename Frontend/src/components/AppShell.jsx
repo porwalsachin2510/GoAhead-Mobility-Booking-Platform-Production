@@ -14,6 +14,8 @@ import {
   Network,
   Receipt,
   Search,
+  ShieldCheck,
+  Users,
   X,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
@@ -34,9 +36,22 @@ const NAV = [
       { to: '/organisation/branches', label: 'Branches' },
       { to: '/organisation/departments', label: 'Departments' },
       { to: '/organisation/business-units', label: 'Business Units' },
+      { to: '/organisation/cost-centres', label: 'Cost Centres' },
+      { to: '/organisation/projects', label: 'Projects' },
     ],
   },
+  {
+    to: '/employees',
+    label: 'Employees',
+    icon: Users,
+    children: [
+      { to: '/employees', label: 'Directory', end: true },
+      { to: '/employees/invitations', label: 'Invitations' },
+    ],
+  },
+  { to: '/travel-policies', label: 'Travel Policies', icon: FileText },
   { to: '/finance/invoices', label: 'Finance & Invoices', icon: Receipt },
+  { to: '/settings/roles', label: 'Roles & Permissions', icon: ShieldCheck },
 ]
 
 const CRUMBS = {
@@ -46,6 +61,13 @@ const CRUMBS = {
   '/organisation/branches': ['Organisation', 'Branch Management'],
   '/organisation/departments': ['Organisation', 'Departments'],
   '/organisation/business-units': ['Organisation', 'Business Units'],
+  '/organisation/cost-centres': ['Organisation', 'Cost Centres'],
+  '/organisation/projects': ['Organisation', 'Projects'],
+  '/employees': ['Organisation', 'Employees'],
+  '/employees/invitations': ['Employees', 'Invitations'],
+  '/travel-policies': ['Settings', 'Travel Policies'],
+  '/travel-policies/new': ['Travel Policies', 'Create Policy'],
+  '/settings/roles': ['Roles & Permissions', 'Corporate Roles'],
   '/finance/invoices': ['Finance', 'Invoices & Payments'],
 }
 

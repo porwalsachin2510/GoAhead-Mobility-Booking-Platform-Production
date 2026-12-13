@@ -160,7 +160,7 @@ export function StatusBadge({ status, className }) {
 }
 
 export function Avatar({ name, size = 'md', className }) {
-  const sizes = { sm: 'size-7 text-[10px]', md: 'size-9 text-xs', lg: 'size-12 text-sm' }
+  const sizes = { xs: 'size-6 text-[10px]', sm: 'size-7 text-[10px]', md: 'size-9 text-xs', lg: 'size-12 text-sm' }
   return (
     <span aria-hidden className={cn('inline-flex shrink-0 items-center justify-center rounded-full bg-primary-soft font-semibold text-primary', sizes[size], className)}>
       {initials(name)}

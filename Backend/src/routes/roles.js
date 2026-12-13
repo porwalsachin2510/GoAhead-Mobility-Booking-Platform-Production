@@ -9,9 +9,14 @@ import { requireAuth, requireRole, ADMIN_ROLES } from '../middleware/auth.js'
 import { asyncHandler, HttpError, validate, assertObjectId, escapeRegex, paginate } from '../utils/http.js'
 import { audit, actorName } from '../utils/audit.js'
 import { createChangeRequest, applyChangeRequest } from '../utils/changeRequests.js'
+import { ensureSystemRoles } from '../utils/systemRoles.js'
 
 const router = Router()
 router.use(requireAuth)
+router.use(asyncHandler(async (req, _res, next) => {
+  if (req.orgId) await ensureSystemRoles(req.orgId)
+  next()
+}))
 
 const permSchema = z.object(Object.fromEntries(PERMISSION_GROUPS.map((g) => [g, z.object(Object.fromEntries(PERMISSION_ACTIONS.map((a) => [a, z.boolean()])))])))
 const roleSchema = z.object({
@@ -30,6 +35,7 @@ const roleSchema = z.object({
 
 async function usersFor(role) {
   const filter = { organization: role.organization, status: { $ne: 'inactive' } }
+  if (role.systemKey === 'employee') return Employee.countDocuments({ ...filter, role: { $in: ['employee', null, ''] } })
   if (role.systemKey) return Employee.countDocuments({ ...filter, role: role.systemKey })
   return Employee.countDocuments({ ...filter, role: role.code })
 }
