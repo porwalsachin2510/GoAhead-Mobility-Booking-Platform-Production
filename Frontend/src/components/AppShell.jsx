@@ -49,7 +49,16 @@ const NAV = [
       { to: '/employees/invitations', label: 'Invitations' },
     ],
   },
-  { to: '/travel-policies', label: 'Travel Policies', icon: FileText },
+  {
+    to: '/travel-policies',
+    label: 'Travel Policies',
+    icon: FileText,
+    children: [
+      { to: '/travel-policies', label: 'Policies', end: true },
+      { to: '/travel-policies/assignments', label: 'Assignments' },
+      { to: '/travel-policies/budgets', label: 'Budgets' },
+    ],
+  },
   { to: '/finance/invoices', label: 'Finance & Invoices', icon: Receipt },
   { to: '/settings/roles', label: 'Roles & Permissions', icon: ShieldCheck },
 ]
@@ -67,6 +76,8 @@ const CRUMBS = {
   '/employees/invitations': ['Employees', 'Invitations'],
   '/travel-policies': ['Settings', 'Travel Policies'],
   '/travel-policies/new': ['Travel Policies', 'Create Policy'],
+  '/travel-policies/assignments': ['Travel Policies', 'Assignments'],
+  '/travel-policies/budgets': ['Travel Policies', 'Budgets'],
   '/settings/roles': ['Roles & Permissions', 'Corporate Roles'],
   '/finance/invoices': ['Finance', 'Invoices & Payments'],
 }

@@ -23,6 +23,8 @@ import TravellerProfilePage from './pages/TravellerProfilePage'
 import EmployeeAccessPage from './pages/EmployeeAccessPage'
 import TravelPoliciesPage from './pages/TravelPoliciesPage'
 import PolicyEditorPage from './pages/PolicyEditorPage'
+import PolicyAssignmentsPage from './pages/PolicyAssignmentsPage'
+import BudgetsPage from './pages/BudgetsPage'
 import RolesPage from './pages/RolesPage'
 import PaymentResultPage from './pages/PaymentResultPage'
 
@@ -79,6 +81,8 @@ export default function App() {
           <Route path="/employees/:id/access" element={<EmployeeAccessPage />} />
           <Route path="/travel-policies" element={<TravelPoliciesPage />} />
           <Route path="/travel-policies/new" element={<PolicyEditorPage />} />
+          <Route path="/travel-policies/assignments" element={<PolicyAssignmentsPage />} />
+          <Route path="/travel-policies/budgets" element={<BudgetsPage />} />
           <Route path="/travel-policies/:id/edit" element={<PolicyEditorPage />} />
           <Route path="/settings/roles" element={<RolesPage />} />
           <Route path="/finance/invoices" element={<InvoicesPage />} />
