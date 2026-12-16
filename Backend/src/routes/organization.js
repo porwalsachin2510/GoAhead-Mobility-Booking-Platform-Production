@@ -5,7 +5,8 @@ import { Organization } from '../models/Organization.js'
 import { Branch, Department, CostCentre, BusinessUnit } from '../models/Structure.js'
 import { ChangeRequest, Document, AuditLog } from '../models/Operations.js'
 import { requireAuth, requireRole, ADMIN_ROLES } from '../middleware/auth.js'
-import { asyncHandler, HttpError, validate, sha256, randomToken } from '../utils/http.js'
+import { asyncHandler, HttpError, validate, sha256, randomToken, appLink } from '../utils/http.js'
+import { mail } from '../utils/mailer.js'
 import { audit, actorName, diffFields } from '../utils/audit.js'
 
 const router = Router()
@@ -193,6 +194,7 @@ router.post(
     }
     await org.save()
     await audit(req, { action: 'onboarding.submitted', entityType: 'organization', entity: org._id, entityName: org.legalName, message: 'Onboarding submitted for GoAhead review' })
+    mail.onboardingSubmitted({ to: org.owner?.email || req.user.email, organizationName: org.legalName })
     res.json(await orgView(org))
   }),
 )
@@ -213,6 +215,7 @@ router.post(
     org.domain.tokenHash = sha256(token)
     org.domain.tokenExpiresAt = new Date(Date.now() + 24 * 3600 * 1000)
     await org.save()
+    await mail.domainVerification({ to: req.user.email, domain, url: await appLink(req, `/onboarding?domainToken=${token}`) })
     const body = { ok: true, status: 'pending', message: `A verification link was sent to ${req.user.email}` }
     if (env.exposeDevSecrets) body.devToken = token
     res.json(body)

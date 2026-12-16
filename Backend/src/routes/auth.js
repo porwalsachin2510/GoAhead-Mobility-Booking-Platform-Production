@@ -1,13 +1,14 @@
 import { Router } from 'express'
 import bcrypt from 'bcryptjs'
-import rateLimit from 'express-rate-limit'
+import { rateLimit } from 'express-rate-limit'
 import { z } from 'zod'
 import { env } from '../config/env.js'
 import { User, PasswordReset } from '../models/User.js'
 import { Organization } from '../models/Organization.js'
 import { AuditLog } from '../models/Operations.js'
 import { requireAuth, setSessionCookie, clearSessionCookie } from '../middleware/auth.js'
-import { asyncHandler, HttpError, validate, sha256, randomToken, maskEmail } from '../utils/http.js'
+import { asyncHandler, HttpError, validate, sha256, randomToken, maskEmail, appLink } from '../utils/http.js'
+import { mail } from '../utils/mailer.js'
 import { passwordSchema } from '../utils/password.js'
 
 const router = Router()
@@ -103,6 +104,7 @@ router.post(
         const token = randomToken()
         await PasswordReset.create({ user: user._id, tokenHash: sha256(token), expiresAt: new Date(Date.now() + RESET_MINUTES * 60000), requestIp: req.ip })
         await AuditLog.create({ organization: user.organization, actor: user._id, actorName: user.fullName, action: 'auth.reset_requested', entityType: 'user', entity: user._id, message: 'Password reset requested', ip: req.ip })
+        await mail.passwordReset({ to: user.email, url: await appLink(req, `/reset-password?token=${token}`) })
         if (env.exposeDevSecrets) response.devResetUrl = `/reset-password?token=${token}`
       }
     }
@@ -144,6 +146,7 @@ router.post(
     await user.save()
     await AuditLog.create({ organization: user.organization, actor: user._id, actorName: user.fullName, action: 'auth.password_reset', entityType: 'user', entity: user._id, message: 'Password reset completed', ip: req.ip })
     clearSessionCookie(res)
+    mail.passwordChanged({ to: user.email })
     res.json({ ok: true })
   }),
 )

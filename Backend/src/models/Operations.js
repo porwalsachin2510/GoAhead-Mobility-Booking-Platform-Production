@@ -17,6 +17,7 @@ const bookingSchema = new Schema(
     department: ref('Department'),
     branch: ref('Branch'),
     costCentre: ref('CostCentre'),
+    project: ref('Project'),
     origin: String,
     destination: String,
     hotelName: String,
@@ -44,15 +45,54 @@ const bookingSchema = new Schema(
   { timestamps: true },
 )
 
+export const APPROVAL_STATUSES = ['pending', 'approved', 'rejected', 'changes_requested', 'cancelled']
+
+const approvalStepSchema = new Schema(
+  {
+    level: Number,
+    role: String,
+    approver: ref('Employee'),
+    approverName: String,
+    delegate: ref('Employee'),
+    delegateName: String,
+    delegation: ref('Delegation'),
+    status: { type: String, enum: ['waiting', 'pending', 'approved', 'rejected', 'changes_requested', 'skipped'], default: 'waiting' },
+    dueAt: Date,
+    startedAt: Date,
+    actedAt: Date,
+    actedBy: String,
+    actedByEmployee: ref('Employee'),
+    comment: String,
+  },
+  { _id: false },
+)
+
 const approvalSchema = new Schema(
   {
     organization: { ...ref('Organization'), required: true, index: true },
+    reference: { type: String, index: true },
     booking: { ...ref('Booking'), required: true },
     traveller: ref('Employee'),
     approver: ref('Employee'),
+    requestType: { type: String, enum: ['flight', 'hotel', 'ground', 'refund'], default: 'flight' },
     amount: Number,
+    policy: ref('TravelPolicy'),
     policyStatus: { type: String, enum: ['within_policy', 'out_of_policy'], default: 'within_policy' },
-    status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending', index: true },
+    exceptions: [{ _id: false, rule: String, limit: String, requested: String, status: { type: String, enum: ['compliant', 'exception', 'violation', 'required'] }, variance: String }],
+    priority: { type: String, enum: ['low', 'medium', 'high'], default: 'medium' },
+    status: { type: String, enum: APPROVAL_STATUSES, default: 'pending', index: true },
+    steps: [approvalStepSchema],
+    currentLevel: { type: Number, default: 1 },
+    slaDueAt: Date,
+    escalated: { type: Boolean, default: false },
+    escalatedAt: Date,
+    escalatedFrom: String,
+    escalationReason: String,
+    justification: String,
+    channel: { type: String, default: 'Self Booking (Web)' },
+    ip: String,
+    device: String,
+    comments: [{ _id: false, by: String, action: String, comment: String, shared: { type: Boolean, default: true }, at: { type: Date, default: Date.now } }],
     requestedAt: { type: Date, default: Date.now },
     decidedAt: Date,
     decidedBy: String,
@@ -60,6 +100,7 @@ const approvalSchema = new Schema(
   },
   { timestamps: true },
 )
+approvalSchema.index({ organization: 1, status: 1, requestedAt: -1 })
 
 const invoiceSchema = new Schema(
   {
@@ -71,6 +112,22 @@ const invoiceSchema = new Schema(
     paidAmount: { type: Number, default: 0 },
     currency: { type: String, default: 'INR' },
     status: { type: String, enum: ['draft', 'issued', 'due', 'partially_paid', 'paid', 'overdue', 'voided'], default: 'issued' },
+    description: String,
+    paidAt: Date,
+    payments: [
+      {
+        provider: { type: String, default: 'stripe' },
+        sessionId: { type: String, index: true },
+        paymentIntentId: String,
+        amount: Number,
+        currency: String,
+        livemode: Boolean,
+        status: { type: String, enum: ['open', 'paid', 'expired', 'failed'], default: 'open' },
+        initiatedBy: String,
+        createdAt: { type: Date, default: Date.now },
+        settledAt: Date,
+      },
+    ],
   },
   { timestamps: true },
 )
@@ -78,7 +135,7 @@ const invoiceSchema = new Schema(
 const changeRequestSchema = new Schema(
   {
     organization: { ...ref('Organization'), required: true, index: true },
-    entityType: { type: String, enum: ['organization', 'branch', 'department', 'businessUnit', 'costCentre'], required: true },
+    entityType: { type: String, enum: ['organization', 'branch', 'department', 'businessUnit', 'costCentre', 'project', 'role', 'employee', 'travelPolicy'], required: true },
     entity: { type: Schema.Types.ObjectId },
     entityName: String,
     requestType: { type: String, required: true },
@@ -99,7 +156,7 @@ const changeRequestSchema = new Schema(
 const documentSchema = new Schema(
   {
     organization: { ...ref('Organization'), required: true, index: true },
-    entityType: { type: String, enum: ['organization', 'branch', 'department', 'businessUnit'], required: true },
+    entityType: { type: String, enum: ['organization', 'branch', 'department', 'businessUnit', 'employee'], required: true },
     entity: { type: Schema.Types.ObjectId, required: true },
     docType: { type: String, required: true },
     category: { type: String, default: 'Document' },
@@ -107,9 +164,17 @@ const documentSchema = new Schema(
     mimeType: String,
     size: Number,
     data: { type: Buffer, select: false },
-    status: { type: String, enum: ['under_review', 'verified', 'rejected'], default: 'under_review' },
+    storage: {
+      provider: { type: String, enum: ['cloudinary', 'mongodb'], default: 'mongodb' },
+      publicId: String,
+      resourceType: String,
+      format: String,
+    },
+    status: { type: String, enum: ['under_review', 'verified', 'rejected', 'optional'], default: 'under_review' },
     expiryDate: Date,
     uploadedBy: String,
+    verifiedAt: Date,
+    verifiedBy: String,
   },
   { timestamps: true },
 )

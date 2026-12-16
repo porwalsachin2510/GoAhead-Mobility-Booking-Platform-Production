@@ -1,4 +1,5 @@
-import { Branch, Department, BusinessUnit, CostCentre } from '../models/Structure.js'
+import { Branch, Department, BusinessUnit, CostCentre, Employee, TravelPolicy } from '../models/Structure.js'
+import { Project, Role } from '../models/Corporate.js'
 import { Organization } from '../models/Organization.js'
 import { ChangeRequest } from '../models/Operations.js'
 import { HttpError } from './http.js'
@@ -10,6 +11,10 @@ export const ENTITY_MODELS = {
   businessUnit: BusinessUnit,
   costCentre: CostCentre,
   organization: Organization,
+  project: Project,
+  role: Role,
+  employee: Employee,
+  travelPolicy: TravelPolicy,
 }
 
 export const REQUEST_LABELS = {
@@ -26,6 +31,19 @@ export const REQUEST_LABELS = {
   credit_limit_change: 'Credit limit increase',
   commercial_update: 'Contract update',
   deactivate: 'Deactivation',
+  budget_increase: 'Increase Budget',
+  budget_decrease: 'Decrease Budget',
+  budget_transfer: 'Transfer Budget',
+  project_budget_increase: 'Budget Increase Request',
+  change_project_owner: 'Change Project Owner',
+  extend_project_timeline: 'Extend Project Timeline',
+  create_role: 'Role Creation',
+  role_permission_update: 'Permission Update',
+  role_assignment: 'Role Assignment',
+  approval_limit_change: 'Approval Limit Increase',
+  scope_change: 'Scope Change',
+  cost_centre_update: 'Cost Centre Update',
+  project_assignment: 'Project Assignment',
 }
 
 export async function createChangeRequest(req, { entityType, entity, entityName, requestType, summary, set, changes, createdEntity }) {

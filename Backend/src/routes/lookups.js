@@ -2,6 +2,7 @@ import { Router } from 'express'
 import mongoose from 'mongoose'
 import { Employee, CostCentre, TravelPolicy, Branch, Department, BusinessUnit } from '../models/Structure.js'
 import { Booking } from '../models/Operations.js'
+import { Project } from '../models/Corporate.js'
 import { requireAuth } from '../middleware/auth.js'
 import { asyncHandler, escapeRegex, paginate } from '../utils/http.js'
 
@@ -56,15 +57,16 @@ router.get(
   '/options',
   asyncHandler(async (req, res) => {
     const org = req.orgId
-    const [branches, departments, businessUnits, employees, costCentres, policies] = await Promise.all([
+    const [branches, departments, businessUnits, employees, costCentres, policies, projects] = await Promise.all([
       Branch.find({ organization: org }).select('name code status type').sort({ name: 1 }).lean(),
       Department.find({ organization: org }).select('name code branch businessUnit status').sort({ name: 1 }).lean(),
       BusinessUnit.find({ organization: org }).select('name code status level').sort({ name: 1 }).lean(),
       Employee.find({ organization: org, status: 'active' }).select('firstName lastName designation').sort({ firstName: 1 }).limit(500).lean(),
       CostCentre.find({ organization: org }).select('code name type department').sort({ code: 1 }).lean(),
-      TravelPolicy.find({ organization: org, status: 'active' }).select('name version').lean(),
+      TravelPolicy.find({ organization: org, status: 'active' }).select('name code version').lean(),
+      Project.find({ organization: org, status: { $in: ['active', 'on_hold', 'draft'] } }).select('code name').sort({ code: 1 }).lean(),
     ])
-    res.json({ branches, departments, businessUnits, employees, costCentres, policies })
+    res.json({ branches, departments, businessUnits, employees, costCentres, policies, projects })
   }),
 )
 
