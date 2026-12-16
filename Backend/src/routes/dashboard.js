@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { Booking, Approval, Invoice, Notification } from '../models/Operations.js'
 import { Department } from '../models/Structure.js'
+import { ensureApprovals, decide } from '../utils/approvalEngine.js'
 import { requireAuth, requireRole, ADMIN_ROLES } from '../middleware/auth.js'
 import { asyncHandler, HttpError, validate, assertObjectId } from '../utils/http.js'
 import { audit, actorName } from '../utils/audit.js'
@@ -172,24 +173,11 @@ router.post(
     const { decision, comment } = validate(z.object({ decision: z.enum(['approve', 'reject']), comment: z.string().trim().max(500).optional() }), req.body)
     const approval = await Approval.findOne({ _id: req.params.id, organization: req.orgId })
     if (!approval) throw new HttpError(404, 'Approval not found')
-    if (approval.status !== 'pending') throw new HttpError(409, `Already ${approval.status}`)
-    if (decision === 'reject' && !comment) throw new HttpError(422, 'Provide a reason for rejection', { comment: 'Required' })
-    if (approval.policyStatus === 'out_of_policy' && decision === 'approve' && !comment) {
-      throw new HttpError(422, 'Out-of-policy approvals need a justification comment', { comment: 'Required for out-of-policy approval' })
-    }
-    if (req.user.employee && String(approval.traveller) === String(req.user.employee)) throw new HttpError(403, 'You cannot approve your own trip')
-    const booking = await Booking.findOne({ _id: approval.booking, organization: req.orgId })
-    if (!booking || booking.status !== 'awaiting_approval') throw new HttpError(409, 'Booking is no longer awaiting approval')
-    approval.status = decision === 'approve' ? 'approved' : 'rejected'
-    approval.decidedAt = new Date()
-    approval.decidedBy = actorName(req.user)
-    approval.comment = comment
-    await approval.save()
-    booking.status = decision === 'approve' ? 'approved' : 'rejected'
-    booking.events.push({ type: `approval.${approval.status}`, message: `Trip ${approval.status}`, actor: actorName(req.user) })
-    await booking.save()
-    await audit(req, { action: `approval.${approval.status}`, entityType: 'booking', entity: booking._id, entityName: booking.reference, message: `Trip ${booking.reference} ${approval.status}`, meta: { comment } })
-    res.json(approval)
+    await ensureApprovals(req.orgId)
+    const fresh = await Approval.findOne({ _id: approval._id, organization: req.orgId })
+    const { label } = await decide(fresh, req.user, { decision, comment }, actorName(req.user))
+    await audit(req, { action: `approval.${decision}`, entityType: 'approval', entity: fresh._id, entityName: fresh.reference, message: `${label} ${fresh.reference}`, meta: { comment } })
+    res.json(fresh)
   }),
 )
 

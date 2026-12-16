@@ -27,6 +27,10 @@ import travelPolicyRoutes from './routes/travelPolicies.js'
 import roleRoutes from './routes/roles.js'
 import budgetRoutes from './routes/budgets.js'
 import policyAssignmentRoutes from './routes/policyAssignments.js'
+import budgetRuleRoutes from './routes/budgetRules.js'
+import supplierRoutes from './routes/suppliers.js'
+import approvalRoutes from './routes/approvals.js'
+import delegationRoutes from './routes/delegations.js'
 
 const app = express()
 app.set('trust proxy', 1)
@@ -54,6 +58,10 @@ app.use('/api/employees', employeeRoutes)
 app.use('/api/cost-centres', costCentreRoutes)
 app.use('/api/projects', projectRoutes)
 app.use('/api/travel-policies', travelPolicyRoutes)
+app.use('/api/budget-rules', budgetRuleRoutes)
+app.use('/api/suppliers', supplierRoutes)
+app.use('/api/approvals', approvalRoutes)
+app.use('/api/delegations', delegationRoutes)
 app.use('/api/roles', roleRoutes)
 app.use('/api/budgets', budgetRoutes)
 app.use('/api/policy-assignments', policyAssignmentRoutes)
