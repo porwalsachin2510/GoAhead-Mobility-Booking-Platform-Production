@@ -25,6 +25,11 @@ import TravelPoliciesPage from './pages/TravelPoliciesPage'
 import PolicyEditorPage from './pages/PolicyEditorPage'
 import PolicyAssignmentsPage from './pages/PolicyAssignmentsPage'
 import BudgetsPage from './pages/BudgetsPage'
+import BudgetRulesPage from './pages/BudgetRulesPage'
+import SuppliersPage from './pages/SuppliersPage'
+import ApprovalsPage from './pages/ApprovalsPage'
+import ApprovalDetailPage from './pages/ApprovalDetailPage'
+import DelegationsPage from './pages/DelegationsPage'
 import RolesPage from './pages/RolesPage'
 import PaymentResultPage from './pages/PaymentResultPage'
 
@@ -83,6 +88,11 @@ export default function App() {
           <Route path="/travel-policies/new" element={<PolicyEditorPage />} />
           <Route path="/travel-policies/assignments" element={<PolicyAssignmentsPage />} />
           <Route path="/travel-policies/budgets" element={<BudgetsPage />} />
+          <Route path="/travel-policies/budget-rules" element={<BudgetRulesPage />} />
+          <Route path="/travel-policies/suppliers" element={<SuppliersPage />} />
+          <Route path="/approvals" element={<ApprovalsPage />} />
+          <Route path="/approvals/delegations" element={<DelegationsPage />} />
+          <Route path="/approvals/:id" element={<ApprovalDetailPage />} />
           <Route path="/travel-policies/:id/edit" element={<PolicyEditorPage />} />
           <Route path="/settings/roles" element={<RolesPage />} />
           <Route path="/finance/invoices" element={<InvoicesPage />} />

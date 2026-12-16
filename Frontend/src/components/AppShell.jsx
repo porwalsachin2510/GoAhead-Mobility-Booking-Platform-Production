@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronsLeft,
   CircleHelp,
+  ClipboardCheck,
   FileText,
   LayoutDashboard,
   LogOut,
@@ -56,7 +57,18 @@ const NAV = [
     children: [
       { to: '/travel-policies', label: 'Policies', end: true },
       { to: '/travel-policies/assignments', label: 'Assignments' },
-      { to: '/travel-policies/budgets', label: 'Budgets' },
+      { to: '/travel-policies/budgets', label: 'Budgets', end: true },
+      { to: '/travel-policies/budget-rules', label: 'Budget Rules' },
+      { to: '/travel-policies/suppliers', label: 'Suppliers' },
+    ],
+  },
+  {
+    to: '/approvals',
+    label: 'Approvals',
+    icon: ClipboardCheck,
+    children: [
+      { to: '/approvals', label: 'Overview', end: true },
+      { to: '/approvals/delegations', label: 'Delegations' },
     ],
   },
   { to: '/finance/invoices', label: 'Finance & Invoices', icon: Receipt },
@@ -78,6 +90,10 @@ const CRUMBS = {
   '/travel-policies/new': ['Travel Policies', 'Create Policy'],
   '/travel-policies/assignments': ['Travel Policies', 'Assignments'],
   '/travel-policies/budgets': ['Travel Policies', 'Budgets'],
+  '/travel-policies/budget-rules': ['Budgets', 'Rules'],
+  '/travel-policies/suppliers': ['Travel Policies', 'Suppliers'],
+  '/approvals': ['Travel Management', 'Approvals'],
+  '/approvals/delegations': ['Approvals', 'Delegations'],
   '/settings/roles': ['Roles & Permissions', 'Corporate Roles'],
   '/finance/invoices': ['Finance', 'Invoices & Payments'],
 }
@@ -290,7 +306,7 @@ export function AppShell() {
   const { pathname } = useLocation()
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
-  const crumbs = CRUMBS[pathname] || ['Home']
+  const crumbs = CRUMBS[pathname] || (pathname.startsWith('/approvals/') ? ['Approvals', 'Request'] : ['Home'])
   return (
     <div className="flex min-h-screen bg-surface">
       <aside className={cn('sticky top-0 hidden h-screen shrink-0 lg:block', collapsed ? 'w-20' : 'w-64')}>
