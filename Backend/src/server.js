@@ -30,6 +30,7 @@ import policyAssignmentRoutes from './routes/policyAssignments.js'
 import budgetRuleRoutes from './routes/budgetRules.js'
 import supplierRoutes from './routes/suppliers.js'
 import approvalRoutes from './routes/approvals.js'
+import adminRoutes from './routes/admin/index.js'
 import delegationRoutes from './routes/delegations.js'
 
 const app = express()
@@ -42,6 +43,7 @@ app.use(cookieParser())
 if (!env.isProduction) app.use(morgan('dev'))
 
 app.get('/api/health', (_req, res) => res.json({ ok: true, db: mongoose.connection.readyState === 1 }))
+app.use('/api/admin', adminRoutes)
 app.use('/api/auth', authRoutes)
 app.use('/api/invitations', invitationRoutes)
 app.use('/api/organization', organizationRoutes)
