@@ -7,6 +7,7 @@ import { User, Invitation, PasswordReset } from '../models/User.js'
 import { Branch, BusinessUnit, Department, CostCentre, Employee, TravelPolicy } from '../models/Structure.js'
 import { Booking, Approval, Invoice, ChangeRequest, Document, AuditLog, Notification } from '../models/Operations.js'
 import { sha256, randomToken } from '../utils/http.js'
+import { seedPlatform } from './platform.js'
 
 let seed = 42
 const rand = () => {
@@ -437,6 +438,7 @@ async function run() {
     expiresAt: daysFromNow(7, 23),
   })
 
+  await seedPlatform({ reset: true })
   console.log('\nSeed complete.')
   console.log('  Sign in:  admin@acme-demo.com / Admin@12345 (Corporate Admin, Acme)')
   console.log('  Also:     neha.kapoor@acme-demo.com, alex.roy@acme-demo.com (same password)')

@@ -29,7 +29,7 @@ export async function getSettings() {
 
 router.get('/', allow('settings'), asyncHandler(async (_req, res) => {
   const [s, flags, providers, changes] = await Promise.all([
-    getSettings(), FeatureFlag.find().sort({ key: 1 }).lean(), Provider.find().select('code name vertical environment status rateLimitPerSec timeoutMs capabilities').lean(),
+    getSettings(), FeatureFlag.find().sort({ key: 1 }).lean(), Provider.find().select('code name adapter envKey vertical environment status rateLimitPerSec timeoutMs capabilities').lean(),
     AuditLog.find({ category: 'settings' }).sort({ createdAt: -1 }).limit(8).lean(),
   ])
   res.json({
