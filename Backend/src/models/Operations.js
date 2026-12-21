@@ -32,6 +32,31 @@ const bookingSchema = new Schema(
     supplier: String,
     driverName: String,
     vehicle: String,
+    provider: ref('Provider'),
+    providerCode: String,
+    providerRef: String,
+    idempotencyKey: { type: String, sparse: true, unique: true },
+    ticketNumber: String,
+    ticketingDeadline: Date,
+    offerSnapshot: Schema.Types.Mixed,
+    passengers: Number,
+    bookedBy: ref('User'),
+    bookedByName: String,
+    bookingChannel: { type: String, default: 'corporate_portal' },
+    outcome: { type: String, enum: ['known', 'unknown'], default: 'known' },
+    dispatchStatus: { type: String, enum: ['unassigned', 'assigned', 'driver_accepted', 'en_route', 'arrived', 'in_trip', 'completed', 'cancelled'], default: undefined },
+    // Ledger values are stored in minor-safe decimals (2dp) and never recomputed from display price.
+    ledger: {
+      supplierCost: Number,
+      markup: Number,
+      serviceFee: Number,
+      tax: Number,
+      commissionExpected: Number,
+      commissionReceived: Number,
+      total: Number,
+      supplierCurrency: String,
+      fxRate: Number,
+    },
     events: [
       {
         _id: false,
@@ -191,10 +216,28 @@ const auditLogSchema = new Schema(
     message: String,
     meta: Schema.Types.Mixed,
     ip: String,
+    userAgent: String,
+    actorRole: String,
+    category: { type: String, default: 'general', index: true },
+    outcome: { type: String, enum: ['success', 'failed', 'blocked', 'review'], default: 'success' },
+    correlationId: { type: String, index: true },
+    reason: String,
+    changes: [{ _id: false, field: String, from: Schema.Types.Mixed, to: Schema.Types.Mixed }],
+    targetOrganization: ref('Organization'),
+    privileged: { type: Boolean, default: false },
+    hash: String,
+    prevHash: String,
   },
   { timestamps: { createdAt: true, updatedAt: false } },
 )
 auditLogSchema.index({ organization: 1, createdAt: -1 })
+auditLogSchema.index({ createdAt: -1 })
+// Append-only: application code never updates or deletes audit rows.
+for (const op of ['updateOne', 'updateMany', 'findOneAndUpdate', 'deleteOne', 'deleteMany', 'findOneAndDelete']) {
+  auditLogSchema.pre(op, function blockMutation() {
+    if (!this.getOptions?.()?.allowAuditPurge) throw new Error('Audit logs are append-only')
+  })
+}
 
 const notificationSchema = new Schema(
   {
