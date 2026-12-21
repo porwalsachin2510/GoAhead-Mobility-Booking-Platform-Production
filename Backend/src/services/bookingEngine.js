@@ -161,7 +161,7 @@ export async function book({ offerId, travellerId, idempotencyKey, acceptedTotal
     costCentre: costCentre || traveller.costCentre, purpose, origin: d.itineraries?.[0]?.segments?.[0]?.from || d.pickup, destination: d.itineraries?.[0]?.segments?.at(-1)?.to || d.dropoff || d.cityCode,
     hotelName: d.hotelName, startDate: startDate || new Date(), endDate: endDate || startDate || new Date(), amount: offer.pricing.total, currency: offer.pricing.currency,
     policyStatus: offer.policyStatus === 'in_policy' ? 'within_policy' : 'out_of_policy', status: needsApproval ? 'awaiting_approval' : 'booking_pending',
-    supplier: d.providerName, provider: provider?._id, providerCode: offer.providerCode, idempotencyKey, offerSnapshot: { ...d, raw: undefined, pricing: offer.pricing, specialRequests },
+    supplier: d.providerName, provider: provider?._id, providerCode: offer.providerCode, idempotencyKey, offerSnapshot: { ...d, raw: undefined, offerId: String(offer._id), pricing: offer.pricing, specialRequests },
     ticketingDeadline: d.lastTicketingDate, bookedBy: user._id, bookedByName: actor, bookingChannel: 'admin_console',
     ledger: { supplierCost: offer.pricing.supplierCost, markup: offer.pricing.markup, serviceFee: offer.pricing.serviceFee, tax: offer.pricing.tax, total: offer.pricing.total, supplierCurrency: offer.supplierCurrency, fxRate: offer.pricing.fxRate, commissionExpected: 0 },
     events: [{ type: 'created', message: `Booking created from ${offer.providerCode} offer`, actor }],
