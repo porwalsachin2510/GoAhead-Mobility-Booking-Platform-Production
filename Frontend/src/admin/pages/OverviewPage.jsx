@@ -4,8 +4,8 @@ import { Button } from '../../components/ui'
 import { Assurance, Bar, Kpi, KpiGrid, Loader, MiniTable, PageHeader, Panel, Pill, age, d, dt, label, money, num, useAdmin, useAdminAction } from '../kit'
 
 const ROLE_LABEL = {
-  super_admin: 'Super Admin', site_admin: 'Site Admin', finance_manager: 'Finance Manager', operations_manager: 'Operations Manager',
-  supplier_manager: 'Supplier Manager', support_agent: 'Support Agent', analyst: 'Analyst / Read-only', auditor: 'Auditor',
+  platform_super_admin: 'Super Admin', platform_site_admin: 'Site Admin', platform_finance: 'Finance Manager', platform_operations: 'Operations Manager',
+  platform_supplier_manager: 'Supplier Manager', platform_support: 'Support Agent', platform_analyst: 'Analyst / Read-only', platform_auditor: 'Auditor',
 }
 
 function ViewAll({ to, children = 'View all' }) {
@@ -98,7 +98,7 @@ export default function OverviewPage() {
                 rows={data.roles.map((r) => ({ id: r._id, ...r }))}
                 columns={[
                   { key: 'role', label: 'Role', render: (r) => <span className="font-medium text-primary">{ROLE_LABEL[r.id] || label(r.id)}</span> },
-                  { key: 'mfa', label: 'MFA', render: (r) => <Pill tone={['analyst'].includes(r.id) ? 'info' : 'success'}>{r.id === 'analyst' ? 'Recommended' : 'Required'}</Pill> },
+                  { key: 'mfa', label: 'MFA', render: (r) => { const rec = ['platform_analyst', 'platform_support'].includes(r.id); return <Pill tone={rec ? 'info' : 'success'}>{rec ? 'Recommended' : 'Required'}</Pill> } },
                   { key: 'n', label: 'Assigned users', render: (r) => num(r.n) },
                 ]}
               />
