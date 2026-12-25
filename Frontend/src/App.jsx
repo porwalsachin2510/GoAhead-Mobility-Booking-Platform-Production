@@ -38,6 +38,8 @@ import AdminOrganisationsPage from './admin/pages/OrganisationsPage'
 import AdminUsersPage from './admin/pages/UsersPage'
 import AdminBookingsPage from './admin/pages/BookingsPage'
 import { FlightsPage, GroundPage, HotelsPage } from './admin/pages/VerticalPages'
+import AdminPoliciesPage from './admin/pages/PoliciesPage'
+import AdminSupportPage from './admin/pages/SupportPage'
 
 function FullScreenLoader() {
   return (
@@ -111,6 +113,8 @@ export default function App() {
           <Route path="flights" element={<FlightsPage />} />
           <Route path="hotels" element={<HotelsPage />} />
           <Route path="ground" element={<GroundPage />} />
+          <Route path="travel-policies" element={<AdminPoliciesPage />} />
+          <Route path="support" element={<AdminSupportPage />} />
           <Route path="*" element={<Navigate to="/admin" replace />} />
         </Route>
       </Route>
