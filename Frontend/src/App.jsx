@@ -32,6 +32,12 @@ import ApprovalDetailPage from './pages/ApprovalDetailPage'
 import DelegationsPage from './pages/DelegationsPage'
 import RolesPage from './pages/RolesPage'
 import PaymentResultPage from './pages/PaymentResultPage'
+import { AdminShell } from './admin/AdminShell'
+import AdminOverviewPage from './admin/pages/OverviewPage'
+import AdminOrganisationsPage from './admin/pages/OrganisationsPage'
+import AdminUsersPage from './admin/pages/UsersPage'
+import AdminBookingsPage from './admin/pages/BookingsPage'
+import { FlightsPage, GroundPage, HotelsPage } from './admin/pages/VerticalPages'
 
 function FullScreenLoader() {
   return (
@@ -96,6 +102,16 @@ export default function App() {
           <Route path="/travel-policies/:id/edit" element={<PolicyEditorPage />} />
           <Route path="/settings/roles" element={<RolesPage />} />
           <Route path="/finance/invoices" element={<InvoicesPage />} />
+        </Route>
+        <Route path="/admin" element={<AdminShell />}>
+          <Route index element={<AdminOverviewPage />} />
+          <Route path="organisations" element={<AdminOrganisationsPage />} />
+          <Route path="users" element={<AdminUsersPage />} />
+          <Route path="bookings" element={<AdminBookingsPage />} />
+          <Route path="flights" element={<FlightsPage />} />
+          <Route path="hotels" element={<HotelsPage />} />
+          <Route path="ground" element={<GroundPage />} />
+          <Route path="*" element={<Navigate to="/admin" replace />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
