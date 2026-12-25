@@ -43,6 +43,8 @@ import AdminSupportPage from './admin/pages/SupportPage'
 import AdminFinancePage from './admin/pages/FinancePage'
 import { SupplierContractsPage, SupplierOnboardingPage, SupplierPerformancePage } from './admin/pages/SupplierPages'
 import AdminIntegrationsPage from './admin/pages/IntegrationsPage'
+import AdminAuditPage from './admin/pages/AuditPage'
+import AdminMonitoringPage from './admin/pages/MonitoringPage'
 
 function FullScreenLoader() {
   return (
@@ -123,6 +125,8 @@ export default function App() {
           <Route path="suppliers/onboarding" element={<SupplierOnboardingPage />} />
           <Route path="suppliers/performance" element={<SupplierPerformancePage />} />
           <Route path="integrations" element={<AdminIntegrationsPage />} />
+          <Route path="audit" element={<AdminAuditPage />} />
+          <Route path="monitoring" element={<AdminMonitoringPage />} />
           <Route path="*" element={<Navigate to="/admin" replace />} />
         </Route>
       </Route>
