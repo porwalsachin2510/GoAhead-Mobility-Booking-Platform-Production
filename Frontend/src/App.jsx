@@ -48,6 +48,8 @@ import AdminMonitoringPage from './admin/pages/MonitoringPage'
 import AdminNotificationsPage from './admin/pages/NotificationsPage'
 import AdminReportsPage from './admin/pages/ReportsPage'
 import AdminSettingsPage from './admin/pages/SettingsPage'
+import AdminTravellersPage from './admin/pages/TravellersPage'
+import AdminOperationsPage from './admin/pages/OperationsPage'
 
 function FullScreenLoader() {
   return (
@@ -133,6 +135,8 @@ export default function App() {
           <Route path="notifications" element={<AdminNotificationsPage />} />
           <Route path="reports" element={<AdminReportsPage />} />
           <Route path="settings" element={<AdminSettingsPage />} />
+          <Route path="travellers" element={<AdminTravellersPage />} />
+          <Route path="operations" element={<AdminOperationsPage />} />
           <Route path="*" element={<Navigate to="/admin" replace />} />
         </Route>
       </Route>

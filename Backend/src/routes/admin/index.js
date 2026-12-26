@@ -17,6 +17,8 @@ import settings from './settings.js'
 import suppliers from './suppliers.js'
 import support from './support.js'
 import users from './users.js'
+import operations from './operations.js'
+import travellers from './travellers.js'
 
 const router = Router()
 router.use(requireAuth, requirePlatform)
@@ -48,5 +50,7 @@ router.use('/reports', reports)
 router.use('/audit', audit)
 router.use('/settings', settings)
 router.use('/monitoring', monitoring)
+router.use('/travellers', travellers)
+router.use('/operations', operations)
 
 export default router

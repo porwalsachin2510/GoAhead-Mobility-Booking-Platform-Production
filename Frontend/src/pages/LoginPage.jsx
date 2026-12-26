@@ -66,7 +66,8 @@ function SignInForm() {
     try {
       const session = await login(form)
       const pendingOnboarding = session.user.role === 'company_owner' && session.organization?.onboardingStatus === 'draft'
-      navigate(pendingOnboarding ? '/onboarding' : location.state?.from || '/dashboard', { replace: true })
+      const home = session.user.isPlatform ? '/admin' : '/dashboard'
+      navigate(pendingOnboarding ? '/onboarding' : location.state?.from || home, { replace: true })
     } catch (err) {
       setError(err.message)
       setErrors(err.fields || {})
