@@ -9,6 +9,7 @@ import { requireAuth, ADMIN_ROLES } from '../middleware/auth.js'
 import { asyncHandler, HttpError, validate, assertObjectId, isObjectId, escapeRegex } from '../utils/http.js'
 import { audit, actorName } from '../utils/audit.js'
 import { ensureApprovals, sweepSla, decide, escalate, actingContext } from '../utils/approvalEngine.js'
+import { fulfilApproved } from '../services/bookingEngine.js'
 
 const router = Router()
 router.use(requireAuth)
@@ -77,7 +78,8 @@ const listSchema = z.object({
   branch: objId.optional(),
   approver: objId.optional(),
   priority: z.enum(['low', 'medium', 'high']).optional(),
-  status: z.enum(['pending', 'approved', 'rejected', 'changes_requested', 'overdue']).optional(),
+  policy: z.enum(['within_policy', 'out_of_policy']).optional(),
+  status: z.enum(['pending', 'approved', 'rejected', 'changes_requested', 'cancelled', 'overdue']).optional(),
   from: z.string().optional(),
   to: z.string().optional(),
   q: z.string().trim().max(80).optional(),
@@ -96,6 +98,7 @@ async function buildFilter(req, f) {
   if (f.tab === 'history') and.push({ status: { $ne: 'pending' } })
   if (f.type) and.push({ requestType: f.type })
   if (f.priority) and.push({ priority: f.priority })
+  if (f.policy) and.push({ policyStatus: f.policy })
   if (f.status === 'overdue') and.push({ status: 'pending', slaDueAt: { $lt: new Date() } })
   else if (f.status) and.push({ status: f.status })
   if (f.approver) and.push({ steps: { $elemMatch: { $or: [{ approver: f.approver }, { delegate: f.approver }] } } })
@@ -311,6 +314,10 @@ router.post(
     const data = validate(decisionSchema, req.body)
     const a = await loadOwned(req, req.params.id)
     const { as, label } = await decide(a, req.user, data, actorName(req.user))
+    if (a.status === 'approved') {
+      const booking = await Booking.findOne({ _id: a.booking, organization: req.orgId })
+      if (booking) await fulfilApproved(booking, actorName(req.user))
+    }
     await audit(req, { action: `approval.${data.decision}`, entityType: 'approval', entity: a._id, entityName: a.reference, message: `${label} ${a.reference}${as !== 'approver' ? ` as ${as}` : ''}`, meta: { comment: data.comment, status: a.status } })
     res.json(a)
   }),

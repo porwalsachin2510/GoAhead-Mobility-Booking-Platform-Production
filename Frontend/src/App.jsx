@@ -30,6 +30,11 @@ import SuppliersPage from './pages/SuppliersPage'
 import ApprovalsPage from './pages/ApprovalsPage'
 import ApprovalDetailPage from './pages/ApprovalDetailPage'
 import DelegationsPage from './pages/DelegationsPage'
+import PolicyExceptionsPage from './pages/PolicyExceptionsPage'
+import ApprovalHistoryPage from './pages/ApprovalHistoryPage'
+import BookingsPage from './pages/bookings/BookingsPage'
+import CreateBookingPage from './pages/bookings/CreateBookingPage'
+import BookingDetailPage from './pages/bookings/BookingDetailPage'
 import RolesPage from './pages/RolesPage'
 import PaymentResultPage from './pages/PaymentResultPage'
 import { AdminShell } from './admin/AdminShell'
@@ -110,6 +115,11 @@ export default function App() {
           <Route path="/travel-policies/suppliers" element={<SuppliersPage />} />
           <Route path="/approvals" element={<ApprovalsPage />} />
           <Route path="/approvals/delegations" element={<DelegationsPage />} />
+          <Route path="/approvals/exceptions" element={<PolicyExceptionsPage />} />
+          <Route path="/approvals/history" element={<ApprovalHistoryPage />} />
+          <Route path="/bookings" element={<BookingsPage />} />
+          <Route path="/bookings/new" element={<CreateBookingPage />} />
+          <Route path="/bookings/:id" element={<BookingDetailPage />} />
           <Route path="/approvals/:id" element={<ApprovalDetailPage />} />
           <Route path="/travel-policies/:id/edit" element={<PolicyEditorPage />} />
           <Route path="/settings/roles" element={<RolesPage />} />

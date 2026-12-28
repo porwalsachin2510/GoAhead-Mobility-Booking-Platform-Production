@@ -4,6 +4,7 @@ import useSWR from 'swr'
 import {
   Bell,
   Building2,
+  CalendarCheck,
   ChevronDown,
   ChevronsLeft,
   CircleHelp,
@@ -67,8 +68,19 @@ const NAV = [
     label: 'Approvals',
     icon: ClipboardCheck,
     children: [
-      { to: '/approvals', label: 'Overview', end: true },
+      { to: '/approvals', label: 'Approval Inbox', end: true },
       { to: '/approvals/delegations', label: 'Delegations' },
+      { to: '/approvals/exceptions', label: 'Policy Exceptions' },
+      { to: '/approvals/history', label: 'Approval History' },
+    ],
+  },
+  {
+    to: '/bookings',
+    label: 'Bookings',
+    icon: CalendarCheck,
+    children: [
+      { to: '/bookings', label: 'All Bookings', end: true },
+      { to: '/bookings/new', label: 'Create Booking' },
     ],
   },
   { to: '/finance/invoices', label: 'Finance & Invoices', icon: Receipt },
@@ -94,6 +106,10 @@ const CRUMBS = {
   '/travel-policies/suppliers': ['Travel Policies', 'Suppliers'],
   '/approvals': ['Travel Management', 'Approvals'],
   '/approvals/delegations': ['Approvals', 'Delegations'],
+  '/approvals/exceptions': ['Approvals', 'Policy Exceptions'],
+  '/approvals/history': ['Approvals', 'Approval History'],
+  '/bookings': ['Corporate', 'Bookings'],
+  '/bookings/new': ['Bookings', 'Create Booking'],
   '/settings/roles': ['Roles & Permissions', 'Corporate Roles'],
   '/finance/invoices': ['Finance', 'Invoices & Payments'],
 }

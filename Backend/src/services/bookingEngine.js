@@ -191,6 +191,25 @@ export async function sendToSupplier(booking, offer, provider, traveller, actor)
   return booking
 }
 
+// Approvals usually outlive the 20-minute offer TTL, so fulfilment falls back to the
+// supplier offer id captured on the booking when the live offer document has expired.
+export async function fulfilApproved(booking, actor) {
+  if (booking.status !== 'approved') return booking
+  const snap = booking.offerSnapshot || {}
+  const live = snap.offerId ? await Offer.findById(snap.offerId) : null
+  const offer = live || { providerOfferId: snap.providerOfferId, data: { raw: snap.raw || { sandbox: Boolean(snap.sandbox) }, lastTicketingDate: snap.lastTicketingDate } }
+  const provider = await Provider.findOne({ code: booking.providerCode })
+  const traveller = await Employee.findById(booking.traveller)
+  if (!provider || !offer.providerOfferId || !traveller) {
+    booking.events.push({ type: 'fulfilment_blocked', message: 'Approved, but the supplier offer is no longer available. Search again and rebook.', actor: 'System' })
+    await booking.save()
+    return booking
+  }
+  booking.status = 'booking_pending'
+  booking.events.push({ type: 'sent_to_supplier', message: `Sent to ${booking.supplier || booking.providerCode} after approval`, actor })
+  return sendToSupplier(booking, offer, provider, traveller, actor)
+}
+
 export async function reconcileBooking(booking) {
   const provider = await Provider.findOne({ code: booking.providerCode })
   if (!provider) throw new HttpError(422, 'Unknown provider')
