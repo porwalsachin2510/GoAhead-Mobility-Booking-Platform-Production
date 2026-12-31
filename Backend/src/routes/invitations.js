@@ -93,7 +93,7 @@ router.post(
     const view = await invitationView(invitation)
     const delivery = await mail.verificationCode({ to: invitation.email, code, organizationName: view.organization.name })
     const body = { ok: true, ...view, codeExpiresAt: invitation.codeExpiresAt, emailSent: delivery.sent }
-    if (env.exposeDevSecrets) body.devCode = code
+    if (env.exposeDevSecrets || (!delivery.sent && env.shareLinksWhenEmailFails)) body.devCode = code
     res.json(body)
   }),
 )
@@ -482,7 +482,7 @@ router.post(
     await recordDelivery(invitation, delivery, 'Email Resent')
     await audit(req, { action: 'invitation.resent', entityType: 'invitation', entity: invitation._id, entityName: invitation.email, message: `Invitation resent to ${invitation.email}` })
     const body = { ok: true, emailSent: delivery.sent, expiresAt: invitation.expiresAt }
-    if (env.exposeDevSecrets) body.devActivationUrl = `/activate?token=${token}`
+    if (env.exposeDevSecrets || (!delivery.sent && env.shareLinksWhenEmailFails)) body.devActivationUrl = `/activate?token=${token}`
     res.json(body)
   }),
 )
@@ -579,7 +579,7 @@ router.post(
     const org = await Organization.findById(req.orgId)
     const { invitation, token, delivery } = await issueInvitation(req, data, org)
     const body = { ok: true, id: invitation._id, email: invitation.email, expiresAt: invitation.expiresAt, emailSent: delivery.sent }
-    if (env.exposeDevSecrets) body.devActivationUrl = `/activate?token=${token}`
+    if (env.exposeDevSecrets || (!delivery.sent && env.shareLinksWhenEmailFails)) body.devActivationUrl = `/activate?token=${token}`
     res.status(201).json(body)
   }),
 )

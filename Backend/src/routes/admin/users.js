@@ -86,7 +86,7 @@ router.post('/invite', allow('users', 'write'), asyncHandler(async (req, res) =>
   invite.deliveryStatus = delivered ? 'delivered' : 'failed'
   await invite.save()
   await platformAudit(req, { action: 'user_invited', category: 'user_management', entityType: 'Invitation', entity: invite._id, entityName: d.email, targetOrganization: org._id, privileged: platformRole, message: `Role ${d.role}` })
-  res.status(201).json({ invitation: { id: invite._id, email: d.email, role: d.role, delivered }, ...(env.exposeDevSecrets ? { devInviteUrl: url } : {}) })
+  res.status(201).json({ invitation: { id: invite._id, email: d.email, role: d.role, delivered }, ...(env.exposeDevSecrets || (!delivered && env.shareLinksWhenEmailFails) ? { devInviteUrl: url } : {}) })
 }))
 
 const updateSchema = z.object({ role: z.enum(ROLES), status: z.enum(['active', 'locked', 'disabled']), mfaEnabled: z.boolean(), reason: z.string() }).partial()

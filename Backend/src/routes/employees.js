@@ -663,7 +663,7 @@ router.post(
     const delivery = await mail.passwordReset({ to: user.email, url: await appLink(req, `/reset-password?token=${token}`) })
     await audit(req, { action: 'employee.password_reset_sent', entityType: 'employee', entity: emp._id, entityName: fullName(emp), message: 'Password reset link sent by administrator' })
     const body = { ok: true, emailSent: delivery.sent }
-    if (env.exposeDevSecrets) body.devResetUrl = `/reset-password?token=${token}`
+    if (env.exposeDevSecrets || (!delivery.sent && env.shareLinksWhenEmailFails)) body.devResetUrl = `/reset-password?token=${token}`
     res.json(body)
   }),
 )

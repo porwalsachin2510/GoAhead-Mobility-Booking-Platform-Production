@@ -128,9 +128,18 @@ export default function EmployeeProfilePage() {
   async function runAction() {
     setBusy(true)
     try {
-      if (confirm === 'reset') await api(`/employees/${id}/reset-password`, { method: 'POST' })
-      else await api(`/employees/${id}/status`, { method: 'POST', body: { action: confirm } })
-      notify({ tone: 'success', message: confirm === 'reset' ? 'Password reset email sent' : 'Account status updated' })
+      if (confirm === 'reset') {
+        const res = await api(`/employees/${id}/reset-password`, { method: 'POST' })
+        if (res.devResetUrl) {
+          const link = `${window.location.origin}${res.devResetUrl}`
+          await navigator.clipboard?.writeText(link).catch(() => {})
+          window.prompt('Email is not configured. Share this one-time reset link (valid 30 minutes) with the employee:', link)
+        }
+        notify({ tone: 'success', message: res.emailSent ? 'Password reset email sent' : 'Reset link created (email not delivered)' })
+      } else {
+        await api(`/employees/${id}/status`, { method: 'POST', body: { action: confirm } })
+        notify({ tone: 'success', message: 'Account status updated' })
+      }
       setConfirm(null)
       mutate()
     } catch (err) {

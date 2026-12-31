@@ -68,7 +68,7 @@ router.get('/:id', allow('organisations'), asyncHandler(async (req, res) => {
   ])
   const deptUsers = await User.aggregate([{ $match: { organization: id } }, { $group: { _id: '$department', n: { $sum: 1 } } }])
   const used = outstanding[0]?.v || 0
-  const v = org.onboarding?.verification || {}
+  const v = { ...(org.verification || {}), legal: org.verification?.legalEntity }
   res.json({
     organisation: { ...summary(org), registeredAddress: org.registeredAddress, billing: org.billing, legal: { ...org.legal, taxId: org.legal?.taxId ? `${org.legal.taxId.slice(0, 4)}****` : '' }, commercial: org.commercial, pricing: org.pricing, hold: org.hold, website: org.website },
     credit: { limit: org.commercial?.creditLimit || 0, used, available: Math.max(0, (org.commercial?.creditLimit || 0) - used) },
@@ -139,6 +139,35 @@ router.patch('/:id', allow('organisations', 'write'), asyncHandler(async (req, r
   await org.save()
   await platformAudit(req, { action: 'organisation_updated', category: 'organisation', entityType: 'Organization', entity: org._id, entityName: org.legalName, targetOrganization: org._id, changes, reason, privileged: sensitive })
   res.json({ organisation: summary(org.toObject()), changes })
+}))
+
+const VERIFICATION_KEYS = ['companyInformation', 'legalEntity', 'registeredAddress', 'domain', 'taxInformation', 'billing', 'documents', 'commercial']
+
+router.post('/:id/onboarding-review', allow('organisations', 'write'), asyncHandler(async (req, res) => {
+  const d = validate(z.object({ decision: z.enum(['approve', 'reject']), reason: z.string().trim().min(3).max(500) }), req.body)
+  const org = await Organization.findOne({ _id: oid(req.params.id), ...tenant })
+  if (!org) throw new HttpError(404, 'Organisation not found')
+  if (!['submitted', 'under_review'].includes(org.onboarding?.status)) throw new HttpError(409, 'Only submitted onboarding applications can be reviewed')
+  const by = `${req.user.firstName} ${req.user.lastName}`
+  const approved = d.decision === 'approve'
+  org.onboarding.status = approved ? 'verified' : 'rejected'
+  for (const key of VERIFICATION_KEYS) {
+    const item = org.verification?.[key]
+    if (!item || item.status === 'verified') continue
+    org.set(`verification.${key}`, approved ? { status: 'verified', verifiedAt: new Date(), verifiedBy: by } : { status: item.status === 'under_review' ? 'rejected' : item.status })
+  }
+  if (approved) {
+    org.status = 'active'
+    org.set('commercial.accountStatus', 'active')
+    org.profileVerifiedAt = new Date()
+  }
+  await org.save()
+  await platformAudit(req, {
+    action: approved ? 'organisation_onboarding_approved' : 'organisation_onboarding_rejected', category: 'organisation', entityType: 'Organization',
+    entity: org._id, entityName: org.legalName, targetOrganization: org._id, reason: d.reason, privileged: true,
+    changes: [{ field: 'onboarding.status', from: 'under_review', to: org.onboarding.status }],
+  })
+  res.json({ organisation: summary(org.toObject()) })
 }))
 
 export default router

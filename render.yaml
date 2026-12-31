@@ -1,0 +1,76 @@
+services:
+  - type: web
+    name: goahead-backend
+    runtime: node
+    rootDir: Backend
+    plan: free
+    region: singapore
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_DB_NAME
+        value: goahead_mobility
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRE
+        value: 7d
+      - key: FRONTEND_URL
+        value: https://goahead-frontend.onrender.com
+      - key: BACKEND_URL
+        value: https://goahead-backend.onrender.com
+      - key: PLATFORM_ADMIN_EMAIL
+        value: superadmin@goaheadmobility.com
+      - key: PLATFORM_ADMIN_PASSWORD
+        sync: false
+      - key: SANDBOX_PROVIDERS_ENABLED
+        value: "true"
+      - key: SHARE_LINKS_WHEN_EMAIL_FAILS
+        value: "true"
+      - key: BASE_CURRENCY
+        value: INR
+      - key: APP_TIMEZONE
+        value: Asia/Kolkata
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_PUBLISHABLE_KEY
+        sync: false
+      - key: EMAIL_HOST
+        sync: false
+      - key: EMAIL_PORT
+        value: "587"
+      - key: EMAIL_SECURE
+        value: "false"
+      - key: EMAIL_USER
+        sync: false
+      - key: EMAIL_PASS
+        sync: false
+
+  - type: web
+    name: goahead-frontend
+    runtime: static
+    rootDir: Frontend
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+    routes:
+      - type: rewrite
+        source: /api/*
+        destination: https://goahead-backend.onrender.com/api/*
+      - type: rewrite
+        source: /*
+        destination: /index.html

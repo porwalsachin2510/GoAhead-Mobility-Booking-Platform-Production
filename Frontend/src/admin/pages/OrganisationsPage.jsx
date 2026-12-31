@@ -93,13 +93,41 @@ function OrgDetail({ id }) {
   const { data, error } = useAdmin(`/organisations/${id}`)
   const [tab, setTab] = useState('overview')
   const [editing, setEditing] = useState(false)
+  const act = useAdminAction()
+  const [askReason, reasonModal] = useReason()
+  const review = (o, decision) => askReason({
+    title: decision === 'approve' ? `Approve onboarding for ${o.name}` : `Reject onboarding for ${o.name}`,
+    description: decision === 'approve'
+      ? 'Marks every verification section as verified and activates the company account so its users can start booking.'
+      : 'Sends the application back to the company. Their owner can correct the details and resubmit.',
+    confirmLabel: decision === 'approve' ? 'Approve & activate' : 'Reject application',
+    danger: decision === 'reject',
+    onConfirm: (reason) => act(`/organisations/${o.id}/onboarding-review`, { body: { decision, reason }, success: decision === 'approve' ? 'Onboarding approved, company activated' : 'Onboarding rejected' }),
+  })
   return (
     <Loader data={data} error={error}>
+      {reasonModal}
       {data && (() => {
         const o = data.organisation
         const cur = o.commercial?.currencies?.[0] || 'INR'
+        const awaitingReview = ['submitted', 'under_review'].includes(o.onboardingStatus)
         return (
           <div className="flex flex-col gap-5">
+            {awaitingReview && (
+              <div className="flex flex-col gap-3 rounded-xl border border-warning bg-warning-soft p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-2">
+                  <Hourglass className="mt-0.5 size-4 text-warning" aria-hidden />
+                  <div>
+                    <p className="text-sm font-semibold text-ink">Onboarding submitted for GoAhead review</p>
+                    <p className="text-xs leading-relaxed text-muted">Check the company, legal, tax, billing and document details, then approve to activate the account.</p>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <Button size="sm" variant="danger" onClick={() => review(o, 'reject')}>Reject</Button>
+                  <Button size="sm" onClick={() => review(o, 'approve')}><BadgeCheck className="size-4" aria-hidden />Approve & activate</Button>
+                </div>
+              </div>
+            )}
             <Panel
               title={<span className="flex flex-wrap items-center gap-2 text-base">{o.name} <Pill value={o.status} /> {o.domainStatus === 'verified' && <Pill tone="success">Domain verified</Pill>}</span>}
               sub={o.tenantId}

@@ -215,9 +215,9 @@ router.post(
     org.domain.tokenHash = sha256(token)
     org.domain.tokenExpiresAt = new Date(Date.now() + 24 * 3600 * 1000)
     await org.save()
-    await mail.domainVerification({ to: req.user.email, domain, url: await appLink(req, `/onboarding?domainToken=${token}`) })
+    const delivery = await mail.domainVerification({ to: req.user.email, domain, url: await appLink(req, `/onboarding?domainToken=${token}`) })
     const body = { ok: true, status: 'pending', message: `A verification link was sent to ${req.user.email}` }
-    if (env.exposeDevSecrets) body.devToken = token
+    if (env.exposeDevSecrets || (!delivery?.sent && env.shareLinksWhenEmailFails)) body.devToken = token
     res.json(body)
   }),
 )

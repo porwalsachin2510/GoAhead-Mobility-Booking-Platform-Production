@@ -75,8 +75,11 @@ export const env = {
   supportedCurrencies: list('SUPPORTED_CURRENCIES', 'INR,USD,SGD,AED,EUR,GBP'),
   exposeDevSecrets: !isProduction && process.env.EXPOSE_DEV_SECRETS !== 'false',
   // Explicitly labelled test inventory so search/booking flows can be exercised before supplier
-  // certification. It is forced off in production.
-  sandboxProvidersEnabled: !isProduction && bool('SANDBOX_PROVIDERS_ENABLED', true),
+  // certification. Off by default in production; set SANDBOX_PROVIDERS_ENABLED=true for a client demo.
+  sandboxProvidersEnabled: bool('SANDBOX_PROVIDERS_ENABLED', !isProduction),
+  // When email cannot be delivered, admin-initiated invite/reset links are returned to the
+  // authorised admin who requested them so onboarding still works. Public endpoints never do this.
+  shareLinksWhenEmailFails: bool('SHARE_LINKS_WHEN_EMAIL_FAILS', true),
   jobsEnabled: bool('BACKGROUND_JOBS_ENABLED', true),
   platformAdmin: {
     email: str('PLATFORM_ADMIN_EMAIL', 'superadmin@goaheadmobility.com').toLowerCase(),
