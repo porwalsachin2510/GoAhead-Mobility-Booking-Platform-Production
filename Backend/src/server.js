@@ -19,6 +19,20 @@ import changeRequestRoutes from './routes/changeRequests.js'
 import orgStructureRoutes from './routes/orgStructure.js'
 import dashboardRoutes from './routes/dashboard.js'
 import documentRoutes from './routes/documents.js'
+import invoiceRoutes from './routes/invoices.js'
+import employeeRoutes from './routes/employees.js'
+import costCentreRoutes from './routes/costCentres.js'
+import projectRoutes from './routes/projects.js'
+import travelPolicyRoutes from './routes/travelPolicies.js'
+import roleRoutes from './routes/roles.js'
+import budgetRoutes from './routes/budgets.js'
+import policyAssignmentRoutes from './routes/policyAssignments.js'
+import budgetRuleRoutes from './routes/budgetRules.js'
+import supplierRoutes from './routes/suppliers.js'
+import approvalRoutes from './routes/approvals.js'
+import adminRoutes from './routes/admin/index.js'
+import delegationRoutes from './routes/delegations.js'
+import bookingRoutes from './routes/bookings.js'
 
 const app = express()
 app.set('trust proxy', 1)
@@ -30,6 +44,7 @@ app.use(cookieParser())
 if (!env.isProduction) app.use(morgan('dev'))
 
 app.get('/api/health', (_req, res) => res.json({ ok: true, db: mongoose.connection.readyState === 1 }))
+app.use('/api/admin', adminRoutes)
 app.use('/api/auth', authRoutes)
 app.use('/api/invitations', invitationRoutes)
 app.use('/api/organization', organizationRoutes)
@@ -41,6 +56,19 @@ app.use('/api/change-requests', changeRequestRoutes)
 app.use('/api/org-structure', orgStructureRoutes)
 app.use('/api/dashboard', dashboardRoutes)
 app.use('/api/documents', documentRoutes)
+app.use('/api/invoices', invoiceRoutes)
+app.use('/api/employees', employeeRoutes)
+app.use('/api/cost-centres', costCentreRoutes)
+app.use('/api/projects', projectRoutes)
+app.use('/api/travel-policies', travelPolicyRoutes)
+app.use('/api/budget-rules', budgetRuleRoutes)
+app.use('/api/suppliers', supplierRoutes)
+app.use('/api/approvals', approvalRoutes)
+app.use('/api/delegations', delegationRoutes)
+app.use('/api/bookings', bookingRoutes)
+app.use('/api/roles', roleRoutes)
+app.use('/api/budgets', budgetRoutes)
+app.use('/api/policy-assignments', policyAssignmentRoutes)
 
 app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Endpoint not found')))
 

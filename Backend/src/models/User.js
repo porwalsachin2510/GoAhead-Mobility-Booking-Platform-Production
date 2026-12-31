@@ -2,7 +2,12 @@ import mongoose from 'mongoose'
 
 const { Schema } = mongoose
 
-export const ROLES = ['company_owner', 'corporate_admin', 'travel_manager', 'finance_manager', 'approver', 'employee']
+export const PLATFORM_ROLES = [
+  'platform_super_admin', 'platform_site_admin', 'platform_finance', 'platform_operations',
+  'platform_supplier_manager', 'platform_support', 'platform_analyst', 'platform_auditor',
+]
+export const ROLES = ['company_owner', 'corporate_admin', 'travel_manager', 'finance_manager', 'approver', 'employee', ...PLATFORM_ROLES]
+export const isPlatformRole = (role) => PLATFORM_ROLES.includes(role)
 
 const userSchema = new Schema(
   {
@@ -22,6 +27,9 @@ const userSchema = new Schema(
     passwordChangedAt: Date,
     termsAcceptedAt: Date,
     marketingOptIn: { type: Boolean, default: false },
+    mfaEnabled: { type: Boolean, default: false },
+    department: { type: String, default: '' },
+    scopeOrganizations: [{ type: Schema.Types.ObjectId, ref: 'Organization' }],
   },
   { timestamps: true },
 )
@@ -41,6 +49,8 @@ userSchema.methods.toSafeJSON = function toSafeJSON() {
     organization: this.organization,
     status: this.status,
     lastLoginAt: this.lastLoginAt,
+    mfaEnabled: this.mfaEnabled,
+    isPlatform: isPlatformRole(this.role),
   }
 }
 
@@ -65,6 +75,29 @@ const invitationSchema = new Schema(
     codeAttempts: { type: Number, default: 0 },
     emailVerifiedAt: Date,
     acceptedAt: Date,
+    revokedAt: Date,
+    employee: { type: Schema.Types.ObjectId, ref: 'Employee' },
+    corporateRole: String,
+    department: { type: Schema.Types.ObjectId, ref: 'Department' },
+    branch: { type: Schema.Types.ObjectId, ref: 'Branch' },
+    costCentre: { type: Schema.Types.ObjectId, ref: 'CostCentre' },
+    manager: { type: Schema.Types.ObjectId, ref: 'Employee' },
+    designation: String,
+    message: { type: String, maxlength: 250 },
+    source: { type: String, enum: ['single', 'bulk_csv'], default: 'single' },
+    deliveryStatus: { type: String, enum: ['queued', 'delivered', 'failed'], default: 'queued' },
+    deliveryEvents: [
+      {
+        _id: false,
+        event: String,
+        status: String,
+        provider: String,
+        reason: String,
+        retryCount: { type: Number, default: 0 },
+        providerRef: String,
+        at: { type: Date, default: Date.now },
+      },
+    ],
   },
   { timestamps: true },
 )
